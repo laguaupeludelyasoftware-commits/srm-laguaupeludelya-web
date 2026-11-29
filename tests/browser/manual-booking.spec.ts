@@ -47,6 +47,11 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
     featured: true,
   };
   let savedService = false;
+  await page.route('**/api/management/services/bath', (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    savedService = false;
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/management/services/page?*', (route) =>
     route.fulfill({
       json: { items: savedService ? [{ id: 'bath', ...service }] : [], hasNext: false },
@@ -122,6 +127,12 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await expect(page.getByLabel('Destacar en portada al publicar')).toBeChecked();
   await expect(selected.getByRole('listitem')).toHaveCount(1);
   await expect(selected.getByText(extra.name, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Eliminar servicio' }).click();
+  await expect(page.getByText(/Se conservará el historial de citas/)).toBeVisible();
+  expect(savedService).toBe(true);
+  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await expect(page.getByText('Servicio eliminado del catálogo.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: service.name })).toHaveCount(0);
 });
 
 test('mantiene las tarjetas de servicios a la misma altura con textos largos', async ({ page }) => {

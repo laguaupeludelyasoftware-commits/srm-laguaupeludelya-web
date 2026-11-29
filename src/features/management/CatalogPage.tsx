@@ -62,6 +62,8 @@ export function CatalogPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+  const [removalError, setRemovalError] = useState('');
   const current = editing && editing !== 'new' ? editing : null;
   const extras = useCatalogExtras(!!editing);
   const catalogExtras = extras.data ?? [];
@@ -75,8 +77,48 @@ export function CatalogPage() {
 
   function openService(service: ManagedService | 'new') {
     setError('');
+    setRemovalError('');
+    setConfirmingRemoval(false);
     setExtraIds(service === 'new' ? [] : (service.extraIds ?? []));
     setEditing(service);
+  }
+
+  function refreshCatalog() {
+    return Promise.all(
+      [
+        catalogKey,
+        ['public-business'],
+        ['booking-quote'],
+        ['owner-availability'],
+        ['online-booking-slots'],
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
+  }
+
+  async function removeService(service: ManagedService) {
+    setSaving(true);
+    setRemovalError('');
+    try {
+      const response = await fetch(`${catalogUrl}/${encodeURIComponent(service.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${ownerToken()}` },
+      });
+      if (response.status === 409) {
+        setRemovalError(
+          'Resuelve las citas activas o cambia las igualas que usan este servicio antes de eliminarlo.',
+        );
+        return;
+      }
+      if (!response.ok) throw new Error();
+      await refreshCatalog();
+      setPage(0);
+      setEditing(null);
+      setMessage('Servicio eliminado del catálogo.');
+    } catch {
+      setRemovalError('No se pudo eliminar el servicio. Vuelve a intentarlo.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   /** Guarda el servicio y actualiza las consultas del panel y de la web. */
@@ -130,13 +172,7 @@ export function CatalogPage() {
         return;
       }
       if (!response.ok) throw new Error();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: catalogKey }),
-        queryClient.invalidateQueries({ queryKey: ['public-business'] }),
-        queryClient.invalidateQueries({ queryKey: ['booking-quote'] }),
-        queryClient.invalidateQueries({ queryKey: ['owner-availability'] }),
-        queryClient.invalidateQueries({ queryKey: ['online-booking-slots'] }),
-      ]);
+      await refreshCatalog();
       setEditing(null);
       setMessage('Servicio guardado.');
     } catch {
@@ -377,6 +413,45 @@ export function CatalogPage() {
             {saving ? 'Guardando…' : 'Guardar servicio'}
           </Button>
         </form>
+        {current && (
+          <section className="form-stack">
+            {confirmingRemoval ? (
+              <>
+                <p>¿Eliminar «{current.name}» del catálogo? Se conservará el historial de citas.</p>
+                {removalError && <Notice error>{removalError}</Notice>}
+                <div className="choice-row">
+                  <Button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void removeService(current)}
+                  >
+                    Confirmar eliminación
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => setConfirmingRemoval(false)}
+                  >
+                    Cancelar eliminación
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => {
+                  setRemovalError('');
+                  setConfirmingRemoval(true);
+                }}
+              >
+                Eliminar servicio
+              </Button>
+            )}
+          </section>
+        )}
       </CatalogWorkspace>
     );
   }
