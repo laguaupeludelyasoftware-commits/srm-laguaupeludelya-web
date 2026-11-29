@@ -9,18 +9,20 @@ import { ownerRequest } from './OwnerAccess';
 
 const path = '/api/management/extras';
 const extrasKey = ['owner-catalog-extras'];
+type ManagedExtra = Extra & { availableOnline?: boolean; availableManual?: boolean };
 
 export function useCatalogExtras(enabled = true) {
   return useQuery({
     queryKey: extrasKey,
     enabled,
-    queryFn: async ({ signal }): Promise<Extra[]> => (await ownerRequest(path, { signal })).json(),
+    queryFn: async ({ signal }): Promise<ManagedExtra[]> =>
+      (await ownerRequest(path, { signal })).json(),
   });
 }
 
 export function CatalogExtras({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<Extra | 'new'>();
+  const [editing, setEditing] = useState<ManagedExtra | 'new'>();
   const current = typeof editing === 'object' ? editing : undefined;
   const extras = useCatalogExtras();
   const save = useMutation({
@@ -33,6 +35,8 @@ export function CatalogExtras({ onClose }: { onClose: () => void }) {
           price: Number(data.get('price')),
           duration: Number(data.get('duration')),
           active: data.has('active'),
+          availableOnline: data.has('availableOnline'),
+          availableManual: data.has('availableManual'),
         }),
       });
     },
@@ -139,6 +143,22 @@ export function CatalogExtras({ onClose }: { onClose: () => void }) {
           <label className="checkbox-line">
             <input type="checkbox" name="active" defaultChecked={current?.active ?? false} />{' '}
             Publicar extra
+          </label>
+          <label className="checkbox-line">
+            <input
+              type="checkbox"
+              name="availableManual"
+              defaultChecked={current?.availableManual ?? true}
+            />
+            Ofrecer en reservas manuales
+          </label>
+          <label className="checkbox-line">
+            <input
+              type="checkbox"
+              name="availableOnline"
+              defaultChecked={current?.availableOnline ?? false}
+            />
+            Ofrecer en reservas online
           </label>
           {save.isError && <Notice error>No se pudo guardar el extra.</Notice>}
           <Button type="submit" disabled={save.isPending}>

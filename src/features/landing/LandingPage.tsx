@@ -17,7 +17,7 @@ import {
   Sparkle,
 } from 'lucide-react';
 import { Button } from '../../components/ui';
-import { businessDays, usePublicBusiness } from '../../data/public-business';
+import { bookingModeFor, businessDays, usePublicBusiness } from '../../data/public-business';
 
 import { whatsappNumber } from '../../lib/whatsapp';
 import { LandingContactActions } from './LandingContactActions';
@@ -33,26 +33,26 @@ const carePhrases = [
 export function LandingPage() {
   const business = usePublicBusiness();
   const contact = business.data?.contact;
-  const whatsapp = whatsappNumber(contact?.phone);
-  const mapAddress = contact?.address.trim();
-  const mapQuery = mapAddress
-    ? /cáceres/i.test(mapAddress)
-      ? mapAddress
-      : `${mapAddress}, Cáceres`
-    : '';
+  const phone = whatsappNumber(contact?.phone);
+  const whatsapp = whatsappNumber(contact?.whatsappPhone ?? contact?.phone);
+  const mapQuery = contact?.mapLocation ?? contact?.address;
   const services = business.data?.services ?? [];
   const [showAllServices, setShowAllServices] = useState(false);
   const icons = [Bath, Scissors, Sparkles];
-  const visibleCount = 3;
+  const featured = services.some((service) => service.featured !== undefined)
+    ? services.filter((service) => service.featured)
+    : services.slice(0, 3);
+  const primaryServices = featured.length > 0 ? featured : services;
+  const additionalServices = services.filter((service) => !primaryServices.includes(service));
 
   function renderService(service: (typeof services)[number], index: number) {
     const Icon = icons[index % icons.length];
-    const contactOnly = service.bookingMode === 'CONTACT' || !service.species.includes('Perro');
-    const action = contactOnly
-      ? 'Contactar'
-      : service.bookingMode === 'APPROVAL'
-        ? 'Solicitar cita'
-        : 'Reservar cita';
+    const modes = service.species.map((species) => bookingModeFor(service, species));
+    const action = modes.includes('DIRECT')
+      ? 'Reservar'
+      : modes.includes('APPROVAL')
+        ? 'Solicitar'
+        : 'Contactar';
     return (
       <article className="service-card" key={service.id}>
         <div className="service-card-top">
@@ -64,8 +64,8 @@ export function LandingPage() {
         <h3>{service.name}</h3>
         <p>{service.description}</p>
         <div className="service-card-bottom">
-          <span>{action}</span>
-          {contactOnly ? (
+          <span>{action === 'Contactar' ? action : `${action} cita`}</span>
+          {action === 'Contactar' ? (
             <a
               href="#contacto"
               className="round-link"
@@ -76,7 +76,7 @@ export function LandingPage() {
           ) : (
             <Link
               to={`/reservar?${new URLSearchParams({ servicio: service.id })}`}
-              aria-label={`${service.bookingMode === 'APPROVAL' ? 'Solicitar' : 'Reservar'} ${service.name}`}
+              aria-label={`${action} ${service.name}`}
               className="round-link"
             >
               <ArrowUpRight size={20} />
@@ -175,9 +175,9 @@ export function LandingPage() {
           {business.isSuccess && services.length === 0 && (
             <p role="status">Aún no hay servicios publicados.</p>
           )}
-          {services.slice(0, visibleCount).map(renderService)}
+          {primaryServices.map(renderService)}
         </div>
-        {services.length > visibleCount && (
+        {additionalServices.length > 0 && (
           <div className={`service-disclosure${showAllServices ? '' : ' is-collapsed'}`}>
             <div className="service-disclosure-action">
               <Button
@@ -201,9 +201,9 @@ export function LandingPage() {
               inert={!showAllServices}
             >
               <div className="service-grid service-grid-more">
-                {services
-                  .slice(visibleCount)
-                  .map((service, index) => renderService(service, index + visibleCount))}
+                {additionalServices.map((service, index) =>
+                  renderService(service, index + primaryServices.length),
+                )}
               </div>
             </div>
           </div>
@@ -306,7 +306,7 @@ export function LandingPage() {
                   })}
                 </dl>
               ))}
-            {whatsapp && <LandingContactActions number={whatsapp} />}
+            {(phone || whatsapp) && <LandingContactActions phone={phone} whatsapp={whatsapp} />}
           </div>
           {mapQuery && (
             <section className="contact-map" aria-labelledby="contact-map-title">

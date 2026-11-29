@@ -202,6 +202,7 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   page,
 }, testInfo) => {
   let cancellationHours = 8;
+  let startIntervalMinutes = 15;
   const hours = [{ day: 1, start: '09:00', end: '13:00' }];
   await page.route('**/api/public/business', (route) =>
     route.fulfill({ json: { contact: null, services: [], hours } }),
@@ -216,8 +217,9 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   await page.route('**/api/management/appointments/policy', (route) => {
     if (route.request().method() === 'PUT') {
       cancellationHours = route.request().postDataJSON().cancellationHours;
+      startIntervalMinutes = route.request().postDataJSON().startIntervalMinutes;
     }
-    return route.fulfill({ json: { cancellationHours } });
+    return route.fulfill({ json: { cancellationHours, startIntervalMinutes } });
   });
   await page.goto('/gestion/configuracion');
   await expect(page.locator('.business-hours-day')).toHaveCount(7);
@@ -227,15 +229,17 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   await page.getByLabel('Cierre Lunes, tramo 2').fill('19:00');
   await page.getByRole('button', { name: 'Publicar horario' }).click();
   await expect(page.getByText('Horario actualizado en la web.')).toBeVisible();
-  const cancellation = page.locator('summary').filter({ hasText: 'Cancelación de citas' });
+  const cancellation = page.locator('summary').filter({ hasText: 'Disponibilidad y cancelación' });
   await expect(page.getByLabel('Plazo de cancelación (horas)')).toBeHidden();
   await cancellation.click();
   await page.getByLabel('Plazo de cancelación (horas)').fill('12');
-  await page.getByRole('button', { name: 'Guardar plazo', exact: true }).click();
-  await expect(page.getByText('Plazo de cancelación guardado.')).toBeVisible();
+  await page.getByLabel('Intervalo entre horas de inicio (minutos)').fill('20');
+  await page.getByRole('button', { name: 'Guardar política de reservas' }).click();
+  await expect(page.getByText('Política de reservas guardada.')).toBeVisible();
   await page.reload();
   await cancellation.click();
   await expect(page.getByLabel('Plazo de cancelación (horas)')).toHaveValue('12');
+  await expect(page.getByLabel('Intervalo entre horas de inicio (minutos)')).toHaveValue('20');
   if (testInfo.project.name !== 'escritorio') {
     const smallControls = await page.locator('.button, .icon-button').evaluateAll((elements) =>
       elements

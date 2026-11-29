@@ -3,7 +3,15 @@ import { expect, test } from '@playwright/test';
 test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
-  const extra = { id: 'brush', name: 'Cepillado', price: 5, duration: 15, active: true };
+  const extra = {
+    id: 'brush',
+    name: 'Cepillado',
+    price: 5,
+    duration: 15,
+    active: true,
+    availableOnline: true,
+    availableManual: true,
+  };
   const inactiveExtra = { id: 'balm', name: 'Bálsamo', price: 4, duration: 5, active: false };
   let savedExtra = false;
   await page.route('**/api/management/extras', (route) => {
@@ -13,6 +21,8 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
         price: extra.price,
         duration: extra.duration,
         active: extra.active,
+        availableOnline: extra.availableOnline,
+        availableManual: extra.availableManual,
       });
       savedExtra = true;
       return route.fulfill({ status: 201, json: extra });
@@ -29,9 +39,12 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
     extraIds: [extra.id],
     knotMinutes: 0,
     bookingMode: 'DIRECT',
+    catBookingMode: 'APPROVAL',
     allowDirectAuthorization: false,
     maintenanceBaseId: '',
     maintenanceDays: 35,
+    displayOrder: 20,
+    featured: true,
   };
   let savedService = false;
   await page.route('**/api/management/services', (route) => {
@@ -59,6 +72,7 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await page.getByLabel('Precio adicional').fill(String(extra.price));
   await page.getByLabel('Minutos adicionales').fill(String(extra.duration));
   await page.getByLabel('Publicar extra').check();
+  await page.getByLabel('Ofrecer en reservas online').check();
   await page.getByRole('button', { name: 'Guardar extra' }).click();
   await expect(page.getByText(extra.name, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Catálogo de extras' })).toBeVisible();
@@ -82,6 +96,9 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await page.getByLabel('Nombre del servicio').fill(service.name);
   await page.getByLabel('Precio base').fill(String(service.price));
   await page.getByLabel('Duración (minutos)').fill(String(service.duration));
+  await page.getByLabel('Orden en el catálogo').fill(String(service.displayOrder));
+  await page.getByLabel('Cómo se reserva para gatos').selectOption(service.catBookingMode);
+  await page.getByLabel('Destacar en portada al publicar').check();
   const picker = page.getByRole('combobox', { name: 'Añadir extra' });
   const selected = page.getByRole('list', { name: 'Extras añadidos' });
   await picker.click();
@@ -95,6 +112,9 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await expect(page.getByText('Servicio guardado.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Editar servicio' }).click();
+  await expect(page.getByLabel('Orden en el catálogo')).toHaveValue('20');
+  await expect(page.getByLabel('Cómo se reserva para gatos')).toHaveValue('APPROVAL');
+  await expect(page.getByLabel('Destacar en portada al publicar')).toBeChecked();
   await expect(selected.getByRole('listitem')).toHaveCount(1);
   await expect(selected.getByText(extra.name, { exact: true })).toBeVisible();
 });

@@ -27,6 +27,8 @@ export function BusinessContactForm() {
         body: JSON.stringify({
           phone: String(data.get('phone')).trim(),
           address: String(data.get('address')).trim(),
+          whatsappPhone: String(data.get('whatsappPhone')).trim(),
+          mapLocation: String(data.get('mapLocation')).trim(),
         }),
       });
       if (response.status === 401 || response.status === 403) {
@@ -34,7 +36,7 @@ export function BusinessContactForm() {
         return;
       }
       if (response.status === 400) {
-        setError('Revisa el teléfono y la dirección.');
+        setError('Revisa los teléfonos, la dirección y la ubicación del mapa.');
         return;
       }
       if (!response.ok) throw new Error();
@@ -63,12 +65,31 @@ export function BusinessContactForm() {
               required
             />
           </Field>
+          <Field label="Número de WhatsApp" htmlFor="business-whatsapp">
+            <input
+              id="business-whatsapp"
+              name="whatsappPhone"
+              type="tel"
+              defaultValue={contact?.whatsappPhone ?? contact?.phone}
+              maxLength={16}
+              required
+            />
+          </Field>
           <Field label="Dirección" htmlFor="business-address">
             <input
               id="business-address"
               name="address"
               defaultValue={contact?.address}
               maxLength={255}
+              required
+            />
+          </Field>
+          <Field label="Ubicación en el mapa" htmlFor="business-map-location">
+            <input
+              id="business-map-location"
+              name="mapLocation"
+              defaultValue={contact?.mapLocation ?? contact?.address}
+              maxLength={300}
               required
             />
           </Field>

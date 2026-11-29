@@ -66,6 +66,8 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await expect(page).toHaveURL(/\/gestion\/configuracion$/);
   await page.getByRole('heading', { name: 'Contacto de la web' }).click();
   await page.getByLabel('Teléfono').fill('600555444');
+  await page.getByLabel('Número de WhatsApp').fill('600555445');
+  await page.getByLabel('Ubicación en el mapa').fill('Entrada por la plaza');
   await page.getByRole('button', { name: 'Publicar contacto' }).click();
   await expect(page.getByText('Contacto publicado en la web.')).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
@@ -76,6 +78,14 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await expect(page.getByRole('link', { name: 'Llamar al local' })).toHaveAttribute(
     'href',
     'tel:+34600555444',
+  );
+  await expect(page.getByRole('link', { name: 'Preguntar por WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/34600555445',
+  );
+  await expect(page.getByRole('link', { name: 'Abrir indicaciones' })).toHaveAttribute(
+    'href',
+    /destination=Entrada\+por\+la\+plaza/,
   );
 });
 

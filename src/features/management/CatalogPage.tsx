@@ -7,6 +7,7 @@ import { SelectField } from '../../components/SelectField';
 import { Button, Field, Notice } from '../../components/ui';
 import type { Service, Species } from '../../domain/models';
 import { euros } from '../../domain/rules';
+import type { BookingMode } from '../../data/public-business';
 import { ownerToken } from './OwnerAccess';
 import { CatalogExtras, useCatalogExtras } from './CatalogExtras';
 import { CatalogVariants } from './CatalogVariants';
@@ -17,10 +18,13 @@ const catalogKey = ['owner-catalog'];
 type ManagedService = Service & {
   extraIds?: string[];
   knotMinutes?: number;
-  bookingMode?: 'DIRECT' | 'APPROVAL' | 'CONTACT';
+  bookingMode?: BookingMode;
+  catBookingMode?: BookingMode;
   allowDirectAuthorization?: boolean;
   maintenanceBaseId?: string | null;
   maintenanceDays?: number;
+  displayOrder?: number;
+  featured?: boolean;
 };
 
 /** Catálogo de gestión que publica los servicios disponibles en la web. */
@@ -81,9 +85,12 @@ export function CatalogPage() {
       duration,
       knotMinutes: Number(data.get('knotMinutes')),
       bookingMode: data.get('bookingMode'),
+      catBookingMode: data.get('catBookingMode'),
       allowDirectAuthorization: data.get('allowDirectAuthorization') === 'on',
       maintenanceBaseId: data.get('maintenanceBaseId'),
       maintenanceDays: Number(data.get('maintenanceDays')),
+      displayOrder: Number(data.get('displayOrder')),
+      featured: data.get('featured') === 'on',
       species,
       active: data.get('active') === 'on',
       extraIds,
@@ -198,11 +205,22 @@ export function CatalogPage() {
               defaultValue={current?.knotMinutes ?? 0}
             />
           </Field>
-          <Field label="Cómo se reserva" htmlFor="service-booking-mode">
+          <Field label="Cómo se reserva para perros" htmlFor="service-booking-mode">
             <select
               id="service-booking-mode"
               name="bookingMode"
               defaultValue={current?.bookingMode ?? 'DIRECT'}
+            >
+              <option value="DIRECT">Reserva directa</option>
+              <option value="APPROVAL">Solicitud que debo aprobar</option>
+              <option value="CONTACT">Contacto previo</option>
+            </select>
+          </Field>
+          <Field label="Cómo se reserva para gatos" htmlFor="service-cat-booking-mode">
+            <select
+              id="service-cat-booking-mode"
+              name="catBookingMode"
+              defaultValue={current?.catBookingMode ?? 'CONTACT'}
             >
               <option value="DIRECT">Reserva directa</option>
               <option value="APPROVAL">Solicitud que debo aprobar</option>
@@ -318,6 +336,24 @@ export function CatalogPage() {
           <label className="checkbox-line">
             <input type="checkbox" name="active" defaultChecked={current?.active ?? false} />{' '}
             Publicar para nuevas reservas
+          </label>
+          <Field label="Orden en el catálogo" htmlFor="service-display-order">
+            <input
+              id="service-display-order"
+              name="displayOrder"
+              type="number"
+              min={1}
+              max={9999}
+              defaultValue={current?.displayOrder ?? 9999}
+              required
+            />
+            <small>
+              Los números más bajos aparecen primero. En caso de empate, se ordenan por nombre.
+            </small>
+          </Field>
+          <label className="checkbox-line">
+            <input type="checkbox" name="featured" defaultChecked={current?.featured ?? false} />
+            Destacar en portada al publicar
           </label>
           <Button type="submit" disabled={saving || !extras.isSuccess}>
             {saving ? 'Guardando…' : 'Guardar servicio'}

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, PawPrint } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
-import { usePublicBusiness } from '../../data/public-business';
+import { bookingModeFor, usePublicBusiness } from '../../data/public-business';
 import { addDays, bookingPrice, euros, localDate } from '../../domain/rules';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { ClientPets, useClientPets } from './ClientPets';
@@ -103,12 +103,18 @@ export function OnlineBooking({
   );
   const bookingBlocked = !inPersonValidated && hasUpcomingVisit;
   const pet = pets.data?.find((entry) => entry.id === petId);
-  const services = business.data?.services.filter(
-    (service) =>
-      service.bookingMode !== 'CONTACT' &&
-      (!pet || (pet.species !== 'Gato' && service.species.includes(pet.species))),
+  const services = business.data?.services.filter((service) =>
+    pet
+      ? service.species.includes(pet.species) && bookingModeFor(service, pet.species) !== 'CONTACT'
+      : service.species.some((species) => bookingModeFor(service, species) !== 'CONTACT'),
   );
   const selected = services?.find((entry) => entry.id === serviceId);
+  const contactRequired =
+    pet &&
+    business.data?.services.some(
+      (service) =>
+        service.species.includes(pet.species) && bookingModeFor(service, pet.species) === 'CONTACT',
+    );
   const canQuote = !!(pet && selected);
   const quote = useBookingQuote(
     url,
@@ -297,7 +303,12 @@ export function OnlineBooking({
                       onChange={(event) => {
                         const next = pets.data?.find((entry) => entry.id === event.target.value);
                         setPet(event.target.value);
-                        if (next && selected && !selected.species.includes(next.species))
+                        if (
+                          next &&
+                          selected &&
+                          (!selected.species.includes(next.species) ||
+                            bookingModeFor(selected, next.species) === 'CONTACT')
+                        )
                           setService('');
                         setExtras([]);
                         setHasKnots(false);
@@ -332,9 +343,10 @@ export function OnlineBooking({
                       ))}
                     </select>
                   </Field>
-                  {pet?.species === 'Gato' && (
+                  {contactRequired && (
                     <Notice>
-                      Para peluquería felina, <Link to="/#contacto">contacta con Nazaret</Link>.
+                      Para servicios que requieren contacto previo,{' '}
+                      <Link to="/#contacto">contacta con Nazaret</Link>.
                     </Notice>
                   )}
                   {canQuote ? (
@@ -474,7 +486,8 @@ export function OnlineBooking({
                       !canCheckAvailability || !availableStart || pending || quote.isFetching
                     }
                   >
-                    {(quote.data?.requiresApproval ?? selected?.bookingMode === 'APPROVAL')
+                    {(quote.data?.requiresApproval ??
+                    (pet && selected && bookingModeFor(selected, pet.species) === 'APPROVAL'))
                       ? 'Solicitar cita'
                       : 'Confirmar cita'}
                   </Button>

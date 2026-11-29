@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Service } from '../domain/models';
+import type { Service, Species } from '../domain/models';
 
 export interface BusinessInterval {
   day: number;
@@ -18,10 +18,22 @@ export const businessDays = [
 ];
 
 export type BookingMode = 'DIRECT' | 'APPROVAL' | 'CONTACT';
+type PublicService = Omit<Service, 'active'> & {
+  bookingMode?: BookingMode;
+  catBookingMode?: BookingMode;
+  featured?: boolean;
+};
+
+/** Devuelve la modalidad publicada para una especie admitida por el servicio. */
+export function bookingModeFor(service: PublicService, species: Species): BookingMode {
+  return species === 'Gato'
+    ? (service.catBookingMode ?? 'CONTACT')
+    : (service.bookingMode ?? 'DIRECT');
+}
 
 interface PublicBusiness {
-  contact: { phone: string; address: string } | null;
-  services: (Omit<Service, 'active'> & { bookingMode?: BookingMode })[];
+  contact: { phone: string; address: string; whatsappPhone?: string; mapLocation?: string } | null;
+  services: PublicService[];
   hours?: BusinessInterval[];
 }
 

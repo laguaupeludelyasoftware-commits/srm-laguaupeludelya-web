@@ -2,7 +2,13 @@ import { useLayoutEffect, useRef } from 'react';
 import { useInView, useReducedMotion } from 'motion/react';
 import { Phone } from 'lucide-react';
 
-export function LandingContactActions({ number }: { number: string }) {
+export function LandingContactActions({
+  phone,
+  whatsapp,
+}: {
+  phone: string | null;
+  whatsapp: string | null;
+}) {
   const slot = useRef<HTMLDivElement>(null);
   const corner = useRef<HTMLSpanElement>(null);
   const actions = useRef<HTMLDivElement>(null);
@@ -35,22 +41,26 @@ export function LandingContactActions({ number }: { number: string }) {
     <div ref={slot} className="hours-contact-slot">
       <span ref={corner} className="hours-contact-corner" aria-hidden="true" />
       <div ref={actions} className="hours-contact-actions" data-docked={docked}>
-        <a className="hours-call" href={`tel:+${number}`} aria-label="Llamar al local">
-          <Phone size={22} aria-hidden="true" />
-          <span>Llamar al local</span>
-        </a>
-        <a
-          className="hours-whatsapp"
-          href={`https://wa.me/${number}`}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Preguntar por WhatsApp"
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M20.5 3.5A11.9 11.9 0 0 0 1.8 17.8L.1 24l6.4-1.7A11.9 11.9 0 0 0 20.5 3.5ZM12 21.6a9.9 9.9 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4A9.9 9.9 0 1 1 12 21.6Zm5.4-7.4c-.3-.2-1.8-.9-2-.9-.3-.1-.5-.2-.7.1l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-4-3.5c-.3-.5.3-.5.8-1.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.3 0-.6.1-.8.4-.3.3-1 1-1 2.4 0 1.5 1 2.9 1.2 3.1.1.2 2 3.2 5 4.5 1.8.8 2.6.9 3.5.7.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.1-1.4 0-.1-.2-.2-.5-.3Z" />
-          </svg>
-          <span>Preguntar por WhatsApp</span>
-        </a>
+        {phone && (
+          <a className="hours-call" href={`tel:+${phone}`} aria-label="Llamar al local">
+            <Phone size={22} aria-hidden="true" />
+            <span>Llamar al local</span>
+          </a>
+        )}
+        {whatsapp && (
+          <a
+            className="hours-whatsapp"
+            href={`https://wa.me/${whatsapp}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Preguntar por WhatsApp"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.5 3.5A11.9 11.9 0 0 0 1.8 17.8L.1 24l6.4-1.7A11.9 11.9 0 0 0 20.5 3.5ZM12 21.6a9.9 9.9 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.2-.4A9.9 9.9 0 1 1 12 21.6Zm5.4-7.4c-.3-.2-1.8-.9-2-.9-.3-.1-.5-.2-.7.1l-.9 1.1c-.2.2-.4.2-.7.1a8 8 0 0 1-4-3.5c-.3-.5.3-.5.8-1.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.3 0-.6.1-.8.4-.3.3-1 1-1 2.4 0 1.5 1 2.9 1.2 3.1.1.2 2 3.2 5 4.5 1.8.8 2.6.9 3.5.7.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.1-1.4 0-.1-.2-.2-.5-.3Z" />
+            </svg>
+            <span>Preguntar por WhatsApp</span>
+          </a>
+        )}
       </div>
     </div>
   );

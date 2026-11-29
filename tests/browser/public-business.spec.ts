@@ -136,7 +136,7 @@ test('distingue un catálogo vacío de una API no disponible', async ({ page }) 
   await expect(page.getByText('Aún no hay servicios publicados.')).toHaveCount(0);
 });
 
-test('muestra tres servicios y adelanta el resto hasta que se amplía el catálogo', async ({
+test('muestra los servicios destacados y adelanta el resto hasta que se amplía el catálogo', async ({
   page,
 }) => {
   const services = Array.from({ length: 7 }, (_, index) => ({
@@ -146,6 +146,7 @@ test('muestra tres servicios y adelanta el resto hasta que se amplía el catálo
     price: 25,
     duration: 45,
     species: ['Perro'],
+    featured: [1, 3, 5].includes(index),
   }));
   await page.route('**/api/public/business', (route) =>
     route.fulfill({ json: { contact: null, services } }),
@@ -156,6 +157,11 @@ test('muestra tres servicios y adelanta el resto hasta que se amplía el catálo
   const preview = page.locator('#servicios-adicionales');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(section.getByRole('article')).toHaveCount(3);
+  await expect(section.getByRole('heading', { level: 3 })).toHaveText([
+    'Servicio 2',
+    'Servicio 4',
+    'Servicio 6',
+  ]);
   const mobile = await page.evaluate(() => matchMedia('(max-width: 580px)').matches);
   await expect(preview.locator('article:visible')).toHaveCount(mobile ? 1 : 3);
   const previewRatio = await preview.evaluate(

@@ -1,14 +1,17 @@
 import { SettingsSection } from './SettingsSection';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { appointmentsUrl, ownerRequest } from './ManualBooking';
 
 export function BookingPolicyForm() {
   const path = `${appointmentsUrl}/policy`;
+  const queryClient = useQueryClient();
   const policy = useQuery({
     queryKey: ['owner-booking-policy'],
-    queryFn: async ({ signal }): Promise<{ cancellationHours: number }> =>
+    queryFn: async ({
+      signal,
+    }): Promise<{ cancellationHours: number; startIntervalMinutes?: number }> =>
       (await ownerRequest(path, { signal })).json(),
   });
   const [saving, setSaving] = useState(false);
@@ -17,7 +20,9 @@ export function BookingPolicyForm() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cancellationHours = Number(new FormData(event.currentTarget).get('hours'));
+    const data = new FormData(event.currentTarget);
+    const cancellationHours = Number(data.get('hours'));
+    const startIntervalMinutes = Number(data.get('startInterval'));
     setError(false);
     setSaved(false);
     setSaving(true);
@@ -25,9 +30,14 @@ export function BookingPolicyForm() {
       await ownerRequest(path, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cancellationHours }),
+        body: JSON.stringify({ cancellationHours, startIntervalMinutes }),
       });
-      await policy.refetch();
+      await Promise.all([
+        policy.refetch(),
+        ...['owner-availability', 'online-booking-slots', 'reschedule-slots'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ]);
       setSaved(true);
     } catch {
       setError(true);
@@ -37,7 +47,7 @@ export function BookingPolicyForm() {
   }
 
   return (
-    <SettingsSection title="Cancelación de citas">
+    <SettingsSection title="Disponibilidad y cancelación">
       <p>
         El plazo guardado se aplica a las nuevas citas. Cada cita conserva el plazo con el que se
         reservó.
@@ -58,13 +68,28 @@ export function BookingPolicyForm() {
               defaultValue={policy.data.cancellationHours}
             />
           </Field>
+          <Field label="Intervalo entre horas de inicio (minutos)" htmlFor="start-interval">
+            <input
+              id="start-interval"
+              name="startInterval"
+              type="number"
+              min={5}
+              max={60}
+              required
+              key={policy.data.startIntervalMinutes}
+              defaultValue={policy.data.startIntervalMinutes ?? 15}
+            />
+            <small>
+              Se cuenta desde la apertura de cada tramo. Las citas guardadas mantienen su hora.
+            </small>
+          </Field>
           <Button type="submit" disabled={saving}>
-            Guardar plazo
+            Guardar política de reservas
           </Button>
         </form>
       )}
-      {error && <Notice error>No se pudo guardar el plazo.</Notice>}
-      {saved && <Notice>Plazo de cancelación guardado.</Notice>}
+      {error && <Notice error>No se pudo guardar la política de reservas.</Notice>}
+      {saved && <Notice>Política de reservas guardada.</Notice>}
     </SettingsSection>
   );
 }
