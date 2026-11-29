@@ -11,6 +11,7 @@ import { BusinessHoursForm } from './BusinessHoursForm';
 import { BookingPolicyForm } from './BookingPolicyForm';
 import { ReminderSettings } from './ReminderSettings';
 import { ScheduleExceptionsForm } from './ScheduleExceptionsForm';
+import { LandingCopyForm } from './LandingCopyForm';
 
 export function SettingsPage() {
   return (
@@ -26,6 +27,7 @@ export function SettingsPage() {
         <BookingPolicyForm />
         <ReminderSettings />
         <BusinessContactForm />
+        <LandingCopyForm />
         <OwnerPasswordForm />
       </div>
     </>

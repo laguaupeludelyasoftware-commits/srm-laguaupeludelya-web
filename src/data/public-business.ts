@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Service, Species } from '../domain/models';
+import type { LandingCopy } from './landing-copy';
 
 export interface BusinessInterval {
   day: number;
@@ -35,6 +36,7 @@ interface PublicBusiness {
   contact: { phone: string; address: string; whatsappPhone?: string; mapLocation?: string } | null;
   services: PublicService[];
   hours?: BusinessInterval[];
+  landingCopy?: Partial<LandingCopy>;
 }
 
 /** Comparte la consulta del catálogo publicado entre la landing y su enlace de reserva. */

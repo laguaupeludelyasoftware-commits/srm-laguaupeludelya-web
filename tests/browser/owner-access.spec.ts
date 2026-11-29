@@ -89,6 +89,41 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   );
 });
 
+test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide', async ({
+  page,
+}) => {
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
+  await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
+  let draft: Record<string, string> = {};
+  let published: Record<string, string> = {};
+  await page.route('**/api/public/business', (route) =>
+    route.fulfill({ json: { contact: null, services: [], hours: [], landingCopy: published } }),
+  );
+  await page.route('**/api/management/landing-copy', (route) => {
+    if (route.request().method() === 'PUT') draft = route.request().postDataJSON();
+    return route.fulfill({ json: { draft, published } });
+  });
+  await page.route('**/api/management/landing-copy/publish', (route) => {
+    expect(route.request().postDataJSON()).toEqual(draft);
+    published = draft;
+    return route.fulfill({ json: { draft, published } });
+  });
+  await page.goto('/gestion/configuracion');
+  await page.getByRole('heading', { name: 'Textos de portada' }).click();
+  await page.getByRole('button', { name: 'Editar textos de portada' }).click();
+  await page.getByLabel('Titular principal').fill('Cuidado a su ritmo');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
+  const preview = page.getByRole('region', { name: 'Vista previa de la portada' });
+  await expect(preview.getByText('Cuidado a su ritmo', { exact: false })).toBeVisible();
+  expect(published).toEqual({});
+  await page.getByRole('button', { name: 'Publicar textos' }).click();
+  await expect(page.getByText('Textos publicados en la portada.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidado a su ritmo');
+});
+
 test('comprueba la confirmación y limpia las contraseñas después de cambiarlas', async ({
   page,
 }) => {

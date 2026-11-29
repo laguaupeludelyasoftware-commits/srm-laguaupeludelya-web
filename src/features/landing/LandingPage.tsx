@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui';
 import { bookingModeFor, businessDays, usePublicBusiness } from '../../data/public-business';
+import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
 
 import { whatsappNumber } from '../../lib/whatsapp';
 import { LandingContactActions } from './LandingContactActions';
@@ -30,8 +31,9 @@ const carePhrases = [
 ];
 
 /** Presentación pública con el contacto y catálogo publicados por el negocio. */
-export function LandingPage() {
+export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {}) {
   const business = usePublicBusiness();
+  const copy = previewCopy ?? { ...initialLandingCopy, ...business.data?.landingCopy };
   const contact = business.data?.contact;
   const phone = whatsappNumber(contact?.phone);
   const whatsapp = whatsappNumber(contact?.whatsappPhone ?? contact?.phone);
@@ -97,10 +99,10 @@ export function LandingPage() {
           transition={{ duration: 0.55 }}
         >
           <span className="eyebrow">
-            <span className="tiny-line" /> UN LUGAR PENSADO PARA ELLOS Y PARA QUIENES LOS QUIEREN.
+            <span className="tiny-line" /> {copy.heroEyebrow}
           </span>
           <h1>
-            Cuidar de ellos, <em>como se merecen.</em>
+            {copy.heroTitle} <em>{copy.heroEmphasis}</em>
             <svg className="hero-underline" viewBox="0 0 250 16" aria-hidden="true">
               <path
                 d="M3 10Q100 0 244 8M20 15Q150 7 220 12"
@@ -110,10 +112,7 @@ export function LandingPage() {
               />
             </svg>
           </h1>
-          <p>
-            Mucho más que un baño y un corte. Un lugar donde cada perro recibe atención, cariño y
-            cuidados adaptados a él. Porque su bienestar importa tanto como el resultado.
-          </p>
+          <p>{copy.heroDescription}</p>
         </motion.div>
         <motion.div
           className="hero-art"
@@ -157,17 +156,14 @@ export function LandingPage() {
       <section id="servicios" className="section container">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">SU MOMENTO FAVORITO</span>
+            <span className="eyebrow">{copy.servicesEyebrow}</span>
             <h2>
-              Un ratito para sentirse bien.
+              {copy.servicesTitle}
               <br />
-              <em>Cuidados hechos a medida.</em>
+              <em>{copy.servicesEmphasis}</em>
             </h2>
           </div>
-          <p>
-            Cada perro necesita algo diferente. Por eso ofrecemos distintos servicios para cuidar su
-            pelaje y mantenerlo limpio, sano y precioso.
-          </p>
+          <p>{copy.servicesDescription}</p>
         </div>
         <div className="service-grid">
           {business.isPending && <p role="status">Cargando servicios…</p>}
@@ -208,10 +204,7 @@ export function LandingPage() {
             </div>
           </div>
         )}
-        <p className="section-footnote">
-          El cuidado se adapta a su especie, tamaño y manto. El importe final se valorará según sus
-          necesidades.
-        </p>
+        <p className="section-footnote">{copy.servicesNote}</p>
       </section>
       <section id="filosofia" className="philosophy">
         <div className="container philosophy-grid">
@@ -234,28 +227,12 @@ export function LandingPage() {
             </span>
           </div>
           <div>
-            <h2>MUCHO MÁS QUE UNA PELUQUERÍA</h2>
-            <p>
-              En La Guaupelu de Lya creemos que cada perro es diferente y que cada uno merece
-              recibir un trato especial.
-            </p>
-            <p>
-              Nos gusta hacer las cosas con calma, conocer a cada perro y adaptarnos a sus
-              necesidades, respetando su carácter y su forma de ser. Porque para nosotros no se
-              trata solo de que salgan guapos, sino también de que se sientan cómodos y bien
-              cuidados durante todo el proceso.
-            </p>
-            <p>
-              Hemos creado un espacio donde el cuidado, la paciencia y el cariño forman parte de
-              cada visita.
-            </p>
-            <p>
-              La Guaupelu de Lya nace del amor por los animales y lleva consigo un pedacito de Lya,
-              la perrita que inspiró este proyecto y que siempre tendrá un lugar especial en él.
-            </p>
-            <p>Porque estar guapos está genial, pero sentirse a gusto es lo más importante.</p>
+            <h2>{copy.philosophyTitle}</h2>
+            {copy.philosophyBody.split(/\n\s*\n/).map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
             <div className="philosophy-sign">
-              <span>Nazaret</span>
+              <span>{copy.philosophySignature}</span>
               <Heart size={19} strokeWidth={1.2} />
               <small>El cariño también está en los detalles.</small>
             </div>
@@ -265,9 +242,9 @@ export function LandingPage() {
       <section id="contacto" className="contact-section container">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">NOS ENCANTARÁ CONOCEROS</span>
+            <span className="eyebrow">{copy.contactEyebrow}</span>
             <h2>
-              Tu próxima visita empieza por aquí. <em>¡Cuéntanos qué necesitas!</em>
+              {copy.contactTitle} <em>{copy.contactEmphasis}</em>
             </h2>
           </div>
           {business.isPending && <p role="status">Cargando datos de contacto…</p>}
