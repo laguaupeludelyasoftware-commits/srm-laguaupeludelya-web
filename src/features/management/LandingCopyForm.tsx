@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { Brand } from '../../components/layout';
-import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
+import { initialLandingCopy, landingImageSource, type LandingCopy } from '../../data/landing-copy';
 import { LandingPage } from '../landing/LandingPage';
 import { ownerRequest, ownerToken } from './OwnerAccess';
 import { SettingsSection } from './SettingsSection';
+import { convertLandingImage } from './landing-image';
 
 const path = '/api/management/landing-copy';
 const queryKey = ['owner-landing-copy'];
@@ -18,6 +19,15 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
     fields: [
       ['businessName', 'Nombre público del negocio'],
       ['businessTagline', 'Subtítulo del negocio'],
+      ['logoAlt', 'Descripción alternativa del logotipo'],
+      ['photoAlt', 'Descripción alternativa de la foto'],
+    ],
+  },
+  {
+    title: 'Metadatos de búsqueda',
+    fields: [
+      ['metaTitle', 'Título de la página'],
+      ['metaDescription', 'Descripción de la página', true],
     ],
   },
   {
@@ -93,6 +103,8 @@ function LandingCopyEditor() {
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState<LandingCopy>();
   const [message, setMessage] = useState('');
+  const [preparing, setPreparing] = useState(false);
+  const [imageError, setImageError] = useState('');
   const change = useMutation({
     mutationFn: async ({
       draft,
@@ -122,13 +134,28 @@ function LandingCopyEditor() {
     },
   });
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage('');
     const form = new FormData(event.currentTarget);
     const draft = Object.fromEntries(
       Object.keys(initialLandingCopy).map((field) => [field, String(form.get(field)).trim()]),
     ) as LandingCopy;
+    setImageError('');
+    setPreparing(true);
+    try {
+      for (const field of ['logoImage', 'photoImage'] as const) {
+        const file = form.get(field);
+        const previous = copies.data?.draft[field] ?? copies.data?.published[field];
+        if (file instanceof File && file.size) draft[field] = await convertLandingImage(file);
+        else if (previous) draft[field] = previous;
+      }
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : 'No se pudo preparar la imagen.');
+      return;
+    } finally {
+      setPreparing(false);
+    }
     change.mutate({ draft, publish: false });
   }
 
@@ -136,10 +163,11 @@ function LandingCopyEditor() {
   if (copies.isError) return <Notice error>No se pudieron cargar los textos de portada.</Notice>;
 
   const draft = { ...initialLandingCopy, ...copies.data.published, ...copies.data.draft };
-  const hasUnpublishedDraft = Object.keys(initialLandingCopy).some((key) => {
+  const hasUnpublishedDraft = Object.keys(copies.data.draft).some((key) => {
     const field = key as keyof LandingCopy;
-    return draft[field] !== (copies.data.published[field] ?? initialLandingCopy[field]);
+    return copies.data.draft[field] !== copies.data.published[field];
   });
+  const busy = preparing || change.isPending;
   return (
     <div className="form-stack">
       <p>Guarda tus cambios como borrador y revisa la vista previa antes de publicarlos.</p>
@@ -154,7 +182,7 @@ function LandingCopyEditor() {
         onSubmit={save}
       >
         {sections.map(({ title, fields }) => (
-          <fieldset className="form-stack" key={title} disabled={change.isPending}>
+          <fieldset className="form-stack" key={title} disabled={busy}>
             <legend>{title}</legend>
             {fields.map(([field, label, multiline]) => (
               <Field key={field} label={label} htmlFor={field}>
@@ -163,7 +191,7 @@ function LandingCopyEditor() {
                     id={field}
                     name={field}
                     rows={field === 'philosophyBody' ? 8 : 3}
-                    maxLength={4000}
+                    maxLength={field === 'metaDescription' ? 300 : 4000}
                     required
                     defaultValue={draft[field]}
                   />
@@ -171,7 +199,13 @@ function LandingCopyEditor() {
                   <input
                     id={field}
                     name={field}
-                    maxLength={4000}
+                    maxLength={
+                      field === 'metaTitle'
+                        ? 120
+                        : field === 'logoAlt' || field === 'photoAlt'
+                          ? 300
+                          : 4000
+                    }
                     required
                     defaultValue={draft[field]}
                   />
@@ -180,7 +214,27 @@ function LandingCopyEditor() {
             ))}
           </fieldset>
         ))}
-        <Button type="submit" disabled={change.isPending || !dirty}>
+        <fieldset className="form-stack" disabled={busy}>
+          <legend>Imágenes de portada</legend>
+          <p>JPG, PNG o WebP de hasta 12 MB. Al guardar se convierten a WebP.</p>
+          <Field label="Sustituir logotipo" htmlFor="logo-image">
+            <input
+              id="logo-image"
+              name="logoImage"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+            />
+          </Field>
+          <Field label="Sustituir foto de filosofía" htmlFor="photo-image">
+            <input
+              id="photo-image"
+              name="photoImage"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+            />
+          </Field>
+        </fieldset>
+        <Button type="submit" disabled={busy || !dirty}>
           Guardar borrador
         </Button>
       </form>
@@ -195,16 +249,17 @@ function LandingCopyEditor() {
         </Button>
         <Button
           type="button"
-          disabled={change.isPending || dirty || !hasUnpublishedDraft}
+          disabled={busy || dirty || !hasUnpublishedDraft}
           onClick={() => {
             setMessage('');
             change.mutate({ draft: copies.data.draft, publish: true });
           }}
         >
-          Publicar textos
+          Publicar portada
         </Button>
       </div>
       {change.isError && <Notice error>{change.error.message}</Notice>}
+      {imageError && <Notice error>{imageError}</Notice>}
       {message && <Notice>{message}</Notice>}
       {preview && (
         <section aria-label="Vista previa de la portada" className="landing-copy-preview">
@@ -212,6 +267,10 @@ function LandingCopyEditor() {
             <Brand previewCopy={preview} />
             <LandingPage previewCopy={preview} />
           </div>
+          <p>
+            <strong>{preview.metaTitle}</strong>
+          </p>
+          <p>{preview.metaDescription}</p>
         </section>
       )}
     </div>

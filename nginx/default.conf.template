@@ -23,7 +23,24 @@ server {
         proxy_pass $backend_url$request_uri;
     }
 
+    location = /api/public/landing-head {
+        proxy_intercept_errors on;
+        error_page 401 403 404 500 502 503 504 = @default_landing_head;
+        set $backend_url "${BACKEND_URL}";
+        if ($backend_url = '') { return 503; }
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=30s;
+        resolver_timeout 5s;
+        proxy_connect_timeout 5s;
+        proxy_pass $backend_url/api/public/landing-head;
+    }
+
+    location @default_landing_head {
+        return 204;
+    }
+
     location = /index.html {
+        ssi on;
+        ssi_silent_errors on;
         add_header Cache-Control "no-cache";
     }
 

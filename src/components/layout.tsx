@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDemo } from '../data/demo-store';
-import { initialLandingCopy, type LandingCopy } from '../data/landing-copy';
+import { initialLandingCopy, landingImageSource, type LandingCopy } from '../data/landing-copy';
 import { usePublicBusiness } from '../data/public-business';
 import {
   getClientToken,
@@ -38,7 +38,7 @@ export function Brand({
   const name = copy?.businessName ?? initialLandingCopy.businessName;
   return (
     <Link to="/" className={`brand ${light ? 'brand-light' : ''}`} aria-label={`${name}, inicio`}>
-      <img src="/logo.jpeg" alt="" />
+      <img src={landingImageSource(copy?.logoImage, '/logo.jpeg')} alt="" />
       <span>
         {name === initialLandingCopy.businessName ? (
           <>

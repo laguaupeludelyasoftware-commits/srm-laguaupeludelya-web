@@ -1,6 +1,11 @@
 export const initialLandingCopy = {
   businessName: 'La Guaupelu de Lya',
   businessTagline: 'PELUQUERÍA CANINA Y FELINA',
+  logoAlt: 'Logotipo de La Guaupelu de Lya',
+  photoAlt: 'Una peluquera recorta con tijeras el pelo de un perro blanco.',
+  metaTitle: 'La Guaupelu de Lya · Cuidamos de quien más quieres',
+  metaDescription:
+    'Conoce La Guaupelu de Lya. Un espacio de cuidado para perros y gatos. Prototipo de reservas y gestión.',
   heroEyebrow: 'UN LUGAR PENSADO PARA ELLOS Y PARA QUIENES LOS QUIEREN.',
   heroTitle: 'Cuidar de ellos,',
   heroEmphasis: 'como se merecen.',
@@ -38,4 +43,10 @@ export const initialLandingCopy = {
   contactEmphasis: '¡Cuéntanos qué necesitas!',
 };
 
-export type LandingCopy = typeof initialLandingCopy;
+export type LandingCopy = typeof initialLandingCopy & { logoImage?: string; photoImage?: string };
+
+/** El borrador usa bytes locales y la portada publicada recibe una URL del backend. */
+export function landingImageSource(value: string | undefined, fallback: string) {
+  if (!value) return fallback;
+  return value.startsWith('/api/public/landing-image/') ? value : `data:image/webp;base64,${value}`;
+}

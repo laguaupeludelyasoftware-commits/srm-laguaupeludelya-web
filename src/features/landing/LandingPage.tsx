@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui';
 import { bookingModeFor, businessDays, usePublicBusiness } from '../../data/public-business';
-import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
+import { initialLandingCopy, landingImageSource, type LandingCopy } from '../../data/landing-copy';
 
 import { whatsappNumber } from '../../lib/whatsapp';
 import { LandingContactActions } from './LandingContactActions';
@@ -34,6 +34,19 @@ const carePhrases = [
 export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {}) {
   const business = usePublicBusiness();
   const copy = previewCopy ?? { ...initialLandingCopy, ...business.data?.landingCopy };
+  useEffect(() => {
+    if (previewCopy || !business.data?.landingCopy?.metaTitle) return;
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const previousTitle = document.title;
+    const previousDescription = description?.content;
+    document.title = copy.metaTitle;
+    if (description) description.content = copy.metaDescription;
+    return () => {
+      document.title = previousTitle;
+      if (description && previousDescription !== undefined)
+        description.content = previousDescription;
+    };
+  }, [business.data?.landingCopy?.metaTitle, copy.metaTitle, copy.metaDescription, previewCopy]);
   const contact = business.data?.contact;
   const phone = whatsappNumber(contact?.phone);
   const whatsapp = whatsappNumber(contact?.whatsappPhone ?? contact?.phone);
@@ -124,7 +137,7 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
             <Sparkle size={50} strokeWidth={1} />
           </span>
           <div className="logo-arch">
-            <img src="/logo.jpeg" alt={`Logotipo de ${copy.businessName}`} />
+            <img src={landingImageSource(copy.logoImage, '/logo.jpeg')} alt={copy.logoAlt} />
           </div>
           <span className="art-caption">{copy.heroCaption}</span>
           <div className="floating-note">
@@ -210,8 +223,8 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
             <span className="handwritten">{copy.philosophyCaption}</span>
             <img
               className="philosophy-image"
-              src="/imagen-landing-page.webp"
-              alt="Una peluquera recorta con tijeras el pelo de un perro blanco."
+              src={landingImageSource(copy.photoImage, '/imagen-landing-page.webp')}
+              alt={copy.photoAlt}
               width={1254}
               height={1254}
               loading="lazy"

@@ -8,6 +8,7 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: { exclude: ['@jsquash/webp/encode.js'] },
   server: { port: 5173, strictPort: true, proxy },
   preview: { proxy },
 });
