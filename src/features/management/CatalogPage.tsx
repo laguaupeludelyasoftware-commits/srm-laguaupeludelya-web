@@ -12,6 +12,7 @@ import { ownerToken } from './OwnerAccess';
 import { CatalogExtras, useCatalogExtras } from './CatalogExtras';
 import { CatalogVariants } from './CatalogVariants';
 import { CatalogWorkspace } from './CatalogWorkspace';
+import { ManagementPagination, type ManagementPage } from './ManagementPagination';
 
 const catalogUrl = '/api/management/services';
 const catalogKey = ['owner-catalog'];
@@ -30,10 +31,12 @@ type ManagedService = Service & {
 /** Catálogo de gestión que publica los servicios disponibles en la web. */
 export function CatalogPage() {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState<ManagedService | 'new' | null>(null);
   const catalog = useQuery({
-    queryKey: catalogKey,
-    queryFn: async ({ signal }): Promise<ManagedService[]> => {
-      const response = await fetch(catalogUrl, {
+    queryKey: [...catalogKey, page],
+    queryFn: async ({ signal }): Promise<ManagementPage<ManagedService>> => {
+      const response = await fetch(`${catalogUrl}/page?page=${page}`, {
         headers: { Authorization: `Bearer ${ownerToken()}` },
         signal,
       });
@@ -41,7 +44,18 @@ export function CatalogPage() {
       return response.json();
     },
   });
-  const [editing, setEditing] = useState<ManagedService | 'new' | null>(null);
+  const references = useQuery({
+    queryKey: [...catalogKey, 'references'],
+    enabled: !!editing,
+    queryFn: async ({ signal }): Promise<ManagedService[]> => {
+      const response = await fetch(catalogUrl, {
+        headers: { Authorization: `Bearer ${ownerToken()}` },
+        signal,
+      });
+      if (!response.ok) throw new Error('No se pudieron consultar los servicios de referencia.');
+      return response.json();
+    },
+  });
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [showExtras, setShowExtras] = useState(false);
   const [variantService, setVariantService] = useState<Service | null>(null);
@@ -68,7 +82,7 @@ export function CatalogPage() {
   /** Guarda el servicio y actualiza las consultas del panel y de la web. */
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!extras.isSuccess) return;
+    if (!extras.isSuccess || !references.isSuccess) return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get('name')).trim();
     const price = Number(data.get('price'));
@@ -241,11 +255,12 @@ export function CatalogPage() {
           >
             <select
               id="service-maintenance-base"
+              key={String(references.isSuccess)}
               name="maintenanceBaseId"
               defaultValue={current?.maintenanceBaseId ?? ''}
             >
               <option value="">Sin tarifa de mantenimiento</option>
-              {catalog.data
+              {references.data
                 ?.filter((service) => service.id !== current?.id && !service.maintenanceBaseId)
                 .map((service) => (
                   <option key={service.id} value={service.id}>
@@ -355,7 +370,10 @@ export function CatalogPage() {
             <input type="checkbox" name="featured" defaultChecked={current?.featured ?? false} />
             Destacar en portada al publicar
           </label>
-          <Button type="submit" disabled={saving || !extras.isSuccess}>
+          {references.isError && (
+            <Notice error>No se pudieron cargar los servicios de referencia.</Notice>
+          )}
+          <Button type="submit" disabled={saving || !extras.isSuccess || !references.isSuccess}>
             {saving ? 'Guardando…' : 'Guardar servicio'}
           </Button>
         </form>
@@ -386,11 +404,15 @@ export function CatalogPage() {
       {message && <Notice>{message}</Notice>}
       {catalog.isPending && <p role="status">Cargando servicios…</p>}
       {catalog.isError && <Notice error>No se pudo consultar el catálogo.</Notice>}
-      {catalog.data?.length === 0 && (
-        <p>Aún no hay servicios. Añade el primero para preparar el catálogo.</p>
+      {catalog.data?.items.length === 0 && (
+        <p>
+          {page === 0
+            ? 'Aún no hay servicios. Añade el primero para preparar el catálogo.'
+            : 'No hay servicios en esta página.'}
+        </p>
       )}
       <div className="catalog-grid service-catalog-grid">
-        {catalog.data?.map((s) => (
+        {catalog.data?.items.map((s) => (
           <article className="panel catalog-card" key={s.id}>
             <div className="section-bar">
               <span className="service-icon">
@@ -431,6 +453,11 @@ export function CatalogPage() {
           </article>
         ))}
       </div>
+      <ManagementPagination
+        page={page}
+        hasNext={catalog.data?.hasNext ?? false}
+        onChange={setPage}
+      />
     </>
   );
 }

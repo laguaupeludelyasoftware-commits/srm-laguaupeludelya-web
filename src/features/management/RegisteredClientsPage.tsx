@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../../components/layout';
 import { Button, EmptyState, Field, Notice } from '../../components/ui';
 import { ClientPets } from '../customer/ClientPets';
-import { ownerToken } from './OwnerAccess';
+import { ownerRequest, ownerToken } from './OwnerAccess';
+import {
+  ManagementPagination,
+  useManagementSearch,
+  type ManagementPage,
+} from './ManagementPagination';
 import { ManagementClientProfile, ManagementPetProfile } from './ManagementProfile';
 import { PetBookingAuthorization } from './PetBookingAuthorization';
 
@@ -23,23 +28,39 @@ interface RegisteredClient {
 export function RegisteredClientsPage() {
   const token = ownerToken();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const term = useManagementSearch(search);
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const selectedId = params.get('cliente');
   const petId = params.get('mascota');
   const queryClient = useQueryClient();
   const clientsKey = ['registered-clients', token];
   const clients = useQuery({
-    queryKey: clientsKey,
+    queryKey: [...clientsKey, page, term],
+    enabled: !selectedId,
     gcTime: 0,
     retry: false,
-    queryFn: async ({ signal }): Promise<RegisteredClient[]> => {
-      const response = await fetch('/api/management/clients', {
-        headers: { Authorization: `Bearer ${token}` },
-        signal,
-      });
-      if (!response.ok) throw new Error();
-      return response.json();
-    },
+    queryFn: async ({ signal }): Promise<ManagementPage<RegisteredClient>> =>
+      (
+        await ownerRequest(
+          `/api/management/clients/page?${new URLSearchParams({ page: String(page), q: term })}`,
+          { signal },
+        )
+      ).json(),
+  });
+  const summary = useQuery({
+    queryKey: [...clientsKey, 'summary', selectedId],
+    enabled: !!selectedId,
+    retry: false,
+    queryFn: async ({ signal }): Promise<RegisteredClient> =>
+      (
+        await ownerRequest(
+          `/api/management/clients/${encodeURIComponent(selectedId ?? '')}/summary`,
+          { signal },
+        )
+      ).json(),
   });
   const validation = useMutation({
     mutationFn: async (clientId: string) => {
@@ -49,20 +70,30 @@ export function RegisteredClientsPage() {
       );
       if (!response.ok) throw new Error();
     },
-    onSuccess: (_, clientId) =>
-      queryClient.setQueryData<RegisteredClient[]>(clientsKey, (current) =>
-        current?.map((client) =>
-          client.id === clientId ? { ...client, inPersonValidated: true } : client,
-        ),
-      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: clientsKey }),
   });
-  const selected = clients.data?.find((client) => client.id === selectedId);
-  const filter = search.trim().toLocaleLowerCase('es');
-  const matching = clients.data?.filter((client) =>
-    `${client.name} ${client.email ?? ''} ${client.phone ?? ''}`
-      .toLocaleLowerCase('es')
-      .includes(filter),
-  );
+  const removal = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`/api/management/clients/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.status === 409)
+        throw new Error('Resuelve primero las citas activas del cliente.');
+      if (!response.ok) throw new Error('No se pudo eliminar el cliente.');
+    },
+    onSuccess: async () => {
+      setConfirming(false);
+      setPage(0);
+      navigate('/gestion/clientes');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: clientsKey }),
+        queryClient.invalidateQueries({ queryKey: ['booking-clients'] }),
+      ]);
+    },
+  });
+  const selected = summary.data;
+  const listing = selectedId ? summary : clients;
 
   return (
     <>
@@ -76,11 +107,11 @@ export function RegisteredClientsPage() {
         }
       />
       <div className="management-stack">
-        {clients.isPending && <p role="status">Cargando clientes…</p>}
-        {clients.isError && (
+        {listing.isPending && <p role="status">Cargando clientes…</p>}
+        {listing.isError && (
           <>
             <Notice error>No se pudieron consultar los clientes.</Notice>
-            <Button type="button" onClick={() => void clients.refetch()}>
+            <Button type="button" onClick={() => void listing.refetch()}>
               Reintentar
             </Button>
           </>
@@ -145,35 +176,72 @@ export function RegisteredClientsPage() {
                   key={selected.id}
                   path={`/api/management/clients/${encodeURIComponent(selected.id)}`}
                   onSaved={() => {
-                    void clients.refetch();
+                    void queryClient.invalidateQueries({ queryKey: clientsKey });
                   }}
                 />
                 <ClientPets key={selected.id} token={token} clientId={selected.id} />
+                <section className="panel settings-panel">
+                  {confirming ? (
+                    <>
+                      <p>
+                        ¿Eliminar la ficha de {selected.name}? Se desactivará su acceso y se
+                        conservará el historial de citas.
+                      </p>
+                      {removal.isError && <Notice error>{removal.error.message}</Notice>}
+                      <div className="choice-row">
+                        <Button
+                          type="button"
+                          disabled={removal.isPending}
+                          onClick={() => removal.mutate(selected.id)}
+                        >
+                          Confirmar eliminación
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={removal.isPending}
+                          onClick={() => {
+                            removal.reset();
+                            setConfirming(false);
+                          }}
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
+                      Eliminar cliente
+                    </Button>
+                  )}
+                </section>
               </>
             )}
           </>
         )}
-        {clients.isSuccess && !selected && (
+        {!selectedId && (
           <>
             <Field label="Buscar por nombre, teléfono o correo" htmlFor="registered-client-search">
               <input
                 id="registered-client-search"
                 type="search"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                maxLength={150}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(0);
+                }}
               />
             </Field>
-            {matching?.length === 0 && (
-              <EmptyState
-                title={filter ? 'No hay coincidencias' : 'Todavía no hay fichas de clientes'}
-              >
-                {filter
+            {clients.data?.items.length === 0 && (
+              <EmptyState title={term ? 'No hay coincidencias' : 'No hay fichas en esta página'}>
+                {term
                   ? 'Prueba con otro nombre, teléfono o correo.'
                   : 'Las fichas aparecerán aquí cuando el cliente se registre o lo añadas desde Nueva cita.'}
               </EmptyState>
             )}
             <div className="catalog-grid">
-              {matching?.map((client) => (
+              {clients.data?.items.map((client) => (
                 <article className="panel catalog-card client-directory-card" key={client.id}>
                   <h2 className="client-card-heading">
                     <UserRound aria-hidden="true" />
@@ -216,6 +284,11 @@ export function RegisteredClientsPage() {
                 </article>
               ))}
             </div>
+            <ManagementPagination
+              page={page}
+              hasNext={clients.data?.hasNext ?? false}
+              onChange={setPage}
+            />
           </>
         )}
       </div>

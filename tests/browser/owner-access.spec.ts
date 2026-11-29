@@ -182,3 +182,45 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
   await expect(page.getByText('Contraseña actualizada.')).toBeVisible();
   await expect(page.getByLabel('Contraseña actual')).toBeEmpty();
 });
+
+test('pagina, busca y elimina una ficha desde el directorio de clientes', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
+  await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
+  const ana = { id: 'ana', name: 'Ana', email: null, hasAccount: false };
+  const bea = { id: 'bea', name: 'Bea', email: null, hasAccount: false, phone: '600555222' };
+  let archived = false;
+  await page.route('**/api/management/clients/page?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const q = params.get('q');
+    const items = q ? (archived ? [] : [bea]) : params.get('page') === '1' ? [bea] : [ana];
+    return route.fulfill({
+      json: { items, hasNext: !q && params.get('page') === '0' && !archived },
+    });
+  });
+  await page.route('**/api/management/clients/bea/summary', (route) =>
+    route.fulfill({ json: bea }),
+  );
+  await page.route('**/api/management/clients/bea/pets', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/management/clients/bea', (route) => {
+    if (route.request().method() === 'DELETE') {
+      archived = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: { name: bea.name, phone: bea.phone, notes: '' } });
+  });
+  await page.goto('/gestion/clientes');
+  await expect(page.getByRole('link', { name: 'Ver ficha de Ana' })).toBeVisible();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('Página 2')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver ficha de Bea' })).toBeVisible();
+  await page.getByLabel('Buscar por nombre, teléfono o correo').fill('600555222');
+  await expect(page.getByRole('navigation', { name: 'Paginación' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ver ficha de Bea' }).click();
+  await page.getByRole('button', { name: 'Eliminar cliente' }).click();
+  await expect(page.getByText(/Se desactivará su acceso/)).toBeVisible();
+  expect(archived).toBe(false);
+  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await expect(page).toHaveURL(/\/gestion\/clientes$/);
+  await expect(page.getByText('No hay coincidencias')).toBeVisible();
+  expect(archived).toBe(true);
+});

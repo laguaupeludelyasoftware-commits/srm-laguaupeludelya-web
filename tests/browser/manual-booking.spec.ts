@@ -47,6 +47,11 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
     featured: true,
   };
   let savedService = false;
+  await page.route('**/api/management/services/page?*', (route) =>
+    route.fulfill({
+      json: { items: savedService ? [{ id: 'bath', ...service }] : [], hasNext: false },
+    }),
+  );
   await page.route('**/api/management/services', (route) => {
     if (route.request().method() === 'POST') {
       expect(route.request().postDataJSON()).toEqual(service);
@@ -131,20 +136,23 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
     active: true,
   };
   const longName = 'Baño completo con cepillado, secado y arreglo del manto';
-  await page.route('**/api/management/services', (route) =>
+  await page.route('**/api/management/services/page?*', (route) =>
     route.fulfill({
-      json: [
-        { ...service, id: 'bath' },
-        { ...service, id: 'cut', name: 'Corte' },
-        { ...service, id: 'dry', name: 'Secado', description: '' },
-        {
-          ...service,
-          id: 'full',
-          name: longName,
-          description: 'Servicio de peluquería con cuidado adaptado al manto. '.repeat(8),
-          species: ['Perro', 'Gato'],
-        },
-      ],
+      json: {
+        hasNext: false,
+        items: [
+          { ...service, id: 'bath' },
+          { ...service, id: 'cut', name: 'Corte' },
+          { ...service, id: 'dry', name: 'Secado', description: '' },
+          {
+            ...service,
+            id: 'full',
+            name: longName,
+            description: 'Servicio de peluquería con cuidado adaptado al manto. '.repeat(8),
+            species: ['Perro', 'Gato'],
+          },
+        ],
+      },
     }),
   );
   await page.goto('/gestion/servicios');
@@ -164,19 +172,22 @@ test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', 
 }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
-  await page.route('**/api/management/services', (route) =>
+  await page.route('**/api/management/services/page?*', (route) =>
     route.fulfill({
-      json: [
-        {
-          id: 'bath',
-          name: 'Baño',
-          description: '',
-          price: 25,
-          duration: 45,
-          species: ['Perro'],
-          active: true,
-        },
-      ],
+      json: {
+        hasNext: false,
+        items: [
+          {
+            id: 'bath',
+            name: 'Baño',
+            description: '',
+            price: 25,
+            duration: 45,
+            species: ['Perro'],
+            active: true,
+          },
+        ],
+      },
     }),
   );
   let saved: object | undefined;
@@ -219,8 +230,13 @@ test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', 
 test('guarda una cita con un hueco de la API y la recupera al recargar', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
-  await page.route('**/api/management/clients', (route) =>
-    route.fulfill({ json: [{ id: 'client', name: 'Ana', email: 'ana@example.test' }] }),
+  const client = { id: 'client', name: 'Ana', email: 'ana@example.test' };
+  await page.route('**/api/management/clients/page?*', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q');
+    return route.fulfill({ json: { items: q === 'Ana' ? [client] : [], hasNext: !q } });
+  });
+  await page.route('**/api/management/clients/client/summary', (route) =>
+    route.fulfill({ json: client }),
   );
   await page.route('**/api/management/clients/client', (route) =>
     route.fulfill({ json: { name: 'Ana', phone: '+34 600 123 456', notes: 'Nota privada' } }),
@@ -351,6 +367,8 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
     await page.getByRole('combobox', { name: field, exact: true }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
   };
+  await page.getByLabel('Buscar cliente por nombre, teléfono o correo').fill('Ana');
+  await expect(page.getByText('No hay clientes que coincidan con la búsqueda.')).toHaveCount(0);
   await choose('Cliente', 'Ana · ana@example.test');
   await choose('Mascota', 'Milo');
   await choose('Servicio', 'Baño · 45 min');

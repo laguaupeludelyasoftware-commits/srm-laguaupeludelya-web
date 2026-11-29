@@ -34,8 +34,8 @@ test('cierra una visita, corrige el tratamiento y lo consulta en la ficha', asyn
     visit.treatment = route.request().postDataJSON();
     return route.fulfill({ status: 204 });
   });
-  await page.route('**/api/management/clients', (route) =>
-    route.fulfill({ json: [{ id: 'client', name: 'Ana', email: 'ana@example.test' }] }),
+  await page.route('**/api/management/clients/client/summary', (route) =>
+    route.fulfill({ json: { id: 'client', name: 'Ana', email: 'ana@example.test' } }),
   );
   await page.route('**/api/management/clients/client/pets', (route) =>
     route.fulfill({

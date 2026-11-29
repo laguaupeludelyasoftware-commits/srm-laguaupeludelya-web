@@ -6,6 +6,7 @@ import { usePublicBusiness } from '../../data/public-business';
 import { ownerRequest, ownerToken } from './OwnerAccess';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { InlineBookingProfile, type BookingClient, type BookingPet } from './InlineBookingProfile';
+import { useManagementSearch, type ManagementPage } from './ManagementPagination';
 
 export const appointmentsUrl = '/api/management/appointments';
 
@@ -21,6 +22,9 @@ export function ManualBooking({
   onSaved: (day: string) => void;
 }) {
   const [clientId, setClient] = useState('');
+  const [selectedClient, setSelectedClient] = useState<BookingClient>();
+  const [clientSearch, setClientSearch] = useState('');
+  const term = useManagementSearch(clientSearch);
   const [petId, setPet] = useState('');
   const [serviceId, setService] = useState('');
   const [extraIds, setExtras] = useState<string[]>([]);
@@ -34,10 +38,19 @@ export function ManualBooking({
   const queryClient = useQueryClient();
   const business = usePublicBusiness();
   const clients = useQuery({
-    queryKey: ['booking-clients'],
-    queryFn: async ({ signal }): Promise<BookingClient[]> =>
-      (await ownerRequest('/api/management/clients', { signal })).json(),
+    queryKey: ['booking-clients', term],
+    queryFn: async ({ signal }): Promise<ManagementPage<BookingClient>> =>
+      (
+        await ownerRequest(`/api/management/clients/page?${new URLSearchParams({ q: term })}`, {
+          signal,
+        })
+      ).json(),
   });
+  const clientOptions = clients.data?.items ?? [];
+  const selectableClients =
+    selectedClient && !clientOptions.some((client) => client.id === selectedClient.id)
+      ? [selectedClient, ...clientOptions]
+      : clientOptions;
   const pets = useQuery({
     queryKey: ['booking-pets', clientId],
     enabled: !!clientId,
@@ -60,10 +73,7 @@ export function ManualBooking({
   function profileSaved(pet: BookingPet, client?: BookingClient) {
     const ownerId = client?.id ?? clientId;
     if (client) {
-      queryClient.setQueryData<BookingClient[]>(['booking-clients'], (existing) => [
-        ...(existing ?? []).filter((row) => row.id !== client.id),
-        client,
-      ]);
+      setSelectedClient(client);
       setClient(client.id);
     }
     queryClient.setQueryData<BookingPet[]>(['booking-pets', ownerId], (existing) => [
@@ -153,6 +163,20 @@ export function ManualBooking({
         <form onSubmit={save}>
           <fieldset disabled={saving} className="form-stack">
             {profileMessage && <Notice>{profileMessage}</Notice>}
+            <Field
+              label="Buscar cliente por nombre, teléfono o correo"
+              htmlFor="booking-client-search"
+            >
+              <input
+                id="booking-client-search"
+                type="search"
+                maxLength={150}
+                value={clientSearch}
+                onChange={(event) => setClientSearch(event.target.value)}
+              />
+            </Field>
+            {clients.isFetching && <p role="status">Buscando clientes…</p>}
+            {clients.data?.hasNext && <p>Escribe más datos para acotar los resultados.</p>}
             <Field label="Cliente" htmlFor="booking-client">
               <SelectField
                 id="booking-client"
@@ -160,10 +184,11 @@ export function ManualBooking({
                 value={clientId}
                 onValueChange={(id) => {
                   setClient(id);
+                  setSelectedClient(selectableClients.find((client) => client.id === id));
                   selectPet('');
                 }}
                 placeholder="Selecciona un cliente"
-                options={(clients.data ?? []).map((client) => ({
+                options={selectableClients.map((client) => ({
                   value: client.id,
                   label: [
                     client.name,
@@ -283,8 +308,12 @@ export function ManualBooking({
             {(clients.isError || pets.isError || business.isError || slots.isError) && (
               <Notice error>No se pudieron cargar los datos de la cita.</Notice>
             )}
-            {clients.data?.length === 0 && (
-              <p>El directorio todavía no tiene fichas de clientes.</p>
+            {clients.data?.items.length === 0 && (
+              <p>
+                {term
+                  ? 'No hay clientes que coincidan con la búsqueda.'
+                  : 'El directorio todavía no tiene fichas de clientes.'}
+              </p>
             )}
             {clientId && pets.data?.length === 0 && (
               <p>Añade la mascota para continuar con la cita.</p>

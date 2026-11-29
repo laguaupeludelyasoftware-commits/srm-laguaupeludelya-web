@@ -22,6 +22,9 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
     phone: '600123456',
   };
   let pets: { id: string; name: string; species: string; weight: number }[] = [];
+  await page.route('**/api/management/clients/page?*', (route) =>
+    route.fulfill({ json: { items: pets.length ? [client] : [], hasNext: false } }),
+  );
   await page.route('**/api/management/clients', (route) => {
     if (route.request().method() === 'POST') {
       const input = route.request().postDataJSON();
