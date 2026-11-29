@@ -24,11 +24,11 @@ import { whatsappNumber } from '../../lib/whatsapp';
 import { LandingContactActions } from './LandingContactActions';
 
 const carePhrases = [
-  { Icon: PawPrint, text: 'Cuidado con calma' },
-  { Icon: Scissors, text: 'Cada manto, su mimo' },
-  { Icon: Cat, text: 'Perros y gatos' },
-  { Icon: Heart, text: 'Los detalles importan' },
-];
+  { Icon: PawPrint, field: 'carePhraseOne' },
+  { Icon: Scissors, field: 'carePhraseTwo' },
+  { Icon: Cat, field: 'carePhraseThree' },
+  { Icon: Heart, field: 'carePhraseFour' },
+] as const;
 
 /** Presentación pública con el contacto y catálogo publicados por el negocio. */
 export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {}) {
@@ -124,18 +124,16 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
             <Sparkle size={50} strokeWidth={1} />
           </span>
           <div className="logo-arch">
-            <img
-              src="/logo.jpeg"
-              alt="Logotipo de La Guaupelu de Lya: ilustración de un perro entre motivos de peluquería y hojas"
-            />
+            <img src="/logo.jpeg" alt={`Logotipo de ${copy.businessName}`} />
           </div>
-          <span className="art-caption">aquí, cada patita cuenta.</span>
+          <span className="art-caption">{copy.heroCaption}</span>
           <div className="floating-note">
             <span className="icon-orbit">
               <PawPrint size={22} />
             </span>
             <div>
-              En buenas manos.<small>Y con mucho cariño.</small>
+              {copy.heroNote}
+              <small>{copy.heroNoteDetail}</small>
             </div>
           </div>
           <Leaf className="art-leaf" size={55} strokeWidth={1} />
@@ -143,11 +141,11 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
       </section>
       <div className="care-ribbon">
         <div className="care-ribbon-line">
-          {carePhrases.map(({ Icon, text }, index) => (
-            <span className="care-ribbon-item" key={text}>
+          {carePhrases.map(({ Icon, field }, index) => (
+            <span className="care-ribbon-item" key={field}>
               {index > 0 && <Sparkle className="ribbon-star" size={16} aria-hidden="true" />}
               <span className="care-ribbon-phrase">
-                <Icon size={17} aria-hidden="true" /> {text}
+                <Icon size={17} aria-hidden="true" /> {copy[field]}
               </span>
             </span>
           ))}
@@ -209,7 +207,7 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
       <section id="filosofia" className="philosophy">
         <div className="container philosophy-grid">
           <div className="philosophy-art">
-            <span className="handwritten">con calma y con cariño</span>
+            <span className="handwritten">{copy.philosophyCaption}</span>
             <img
               className="philosophy-image"
               src="/imagen-landing-page.webp"
@@ -219,11 +217,11 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
               loading="lazy"
             />
             <span className="round-stamp">
-              PEQUEÑAS PATITAS
+              {copy.philosophyStampTop}
               <br />
               <Heart size={24} />
               <br />
-              GRANDES VÍNCULOS
+              {copy.philosophyStampBottom}
             </span>
           </div>
           <div>
@@ -234,7 +232,7 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
             <div className="philosophy-sign">
               <span>{copy.philosophySignature}</span>
               <Heart size={19} strokeWidth={1.2} />
-              <small>El cariño también está en los detalles.</small>
+              <small>{copy.philosophySignatureNote}</small>
             </div>
           </div>
         </div>
@@ -301,7 +299,7 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
                 </a>
               </div>
               <iframe
-                title="Mapa de La Guaupelu de Lya"
+                title={`Mapa de ${copy.businessName}`}
                 src={`https://www.google.com/maps?${new URLSearchParams({ q: mapQuery, z: '18', output: 'embed' })}`}
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"

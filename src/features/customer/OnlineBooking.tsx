@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, PawPrint } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
 import { bookingModeFor, usePublicBusiness } from '../../data/public-business';
+import { initialLandingCopy } from '../../data/landing-copy';
 import { addDays, bookingPrice, euros, localDate } from '../../domain/rules';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { ClientPets, useClientPets } from './ClientPets';
@@ -42,14 +43,13 @@ type Visit = {
   priceMax?: number | null;
 };
 
-const visitLabels: Record<Visit['status'], string> = {
+const visitLabels: Record<Exclude<Visit['status'], 'REJECTED'>, string> = {
   CONFIRMED: 'Confirmada',
   PENDING: 'Pendiente de aprobación',
   CANCELLED_ON_TIME: 'Cancelada en plazo',
   CANCELLED_LATE: 'Cancelada fuera de plazo',
   ATTENDED: 'Realizada',
   ABSENT: 'No presentación',
-  REJECTED: 'Cancelada por La Guaupelu de Lya',
 };
 
 export function OnlineBooking({
@@ -514,7 +514,11 @@ export function OnlineBooking({
                 {visit.startsAt.slice(11, 16)} · {visit.duration} min ·{' '}
                 {bookingPrice(visit.price, visit.priceMax)}
               </p>
-              <p>{visitLabels[visit.status]}</p>
+              <p>
+                {visit.status === 'REJECTED'
+                  ? `Cancelada por ${business.data?.landingCopy?.businessName ?? initialLandingCopy.businessName}`
+                  : visitLabels[visit.status]}
+              </p>
               {visit.rejectionReason && <p>{visit.rejectionReason}</p>}
               {visit.canCancel &&
                 (cancelId === visit.id ? (

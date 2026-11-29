@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
+import { Brand } from '../../components/layout';
 import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
 import { LandingPage } from '../landing/LandingPage';
 import { ownerRequest, ownerToken } from './OwnerAccess';
@@ -13,12 +14,26 @@ type Copies = { draft: Partial<LandingCopy>; published: Partial<LandingCopy> };
 
 const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][] }[] = [
   {
+    title: 'Identidad pública',
+    fields: [
+      ['businessName', 'Nombre público del negocio'],
+      ['businessTagline', 'Subtítulo del negocio'],
+    ],
+  },
+  {
     title: 'Presentación',
     fields: [
       ['heroEyebrow', 'Frase sobre el titular'],
       ['heroTitle', 'Titular principal'],
       ['heroEmphasis', 'Parte destacada del titular'],
       ['heroDescription', 'Texto de presentación', true],
+      ['heroCaption', 'Pie de la imagen principal'],
+      ['heroNote', 'Nota junto a la imagen principal'],
+      ['heroNoteDetail', 'Detalle de la nota principal'],
+      ['carePhraseOne', 'Primera frase de la franja'],
+      ['carePhraseTwo', 'Segunda frase de la franja'],
+      ['carePhraseThree', 'Tercera frase de la franja'],
+      ['carePhraseFour', 'Cuarta frase de la franja'],
     ],
   },
   {
@@ -37,6 +52,10 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
       ['philosophyTitle', 'Titular de filosofía'],
       ['philosophyBody', 'Texto de filosofía', true],
       ['philosophySignature', 'Firma'],
+      ['philosophyCaption', 'Frase junto a la imagen de filosofía'],
+      ['philosophyStampTop', 'Parte superior del sello de filosofía'],
+      ['philosophyStampBottom', 'Parte inferior del sello de filosofía'],
+      ['philosophySignatureNote', 'Texto bajo la firma'],
     ],
   },
   {
@@ -79,7 +98,7 @@ function LandingCopyEditor() {
       draft,
       publish,
     }: {
-      draft: LandingCopy;
+      draft: Partial<LandingCopy>;
       publish: boolean;
     }): Promise<Copies> => {
       const response = await fetch(publish ? `${path}/publish` : path, {
@@ -179,7 +198,7 @@ function LandingCopyEditor() {
           disabled={change.isPending || dirty || !hasUnpublishedDraft}
           onClick={() => {
             setMessage('');
-            change.mutate({ draft, publish: true });
+            change.mutate({ draft: copies.data.draft, publish: true });
           }}
         >
           Publicar textos
@@ -190,6 +209,7 @@ function LandingCopyEditor() {
       {preview && (
         <section aria-label="Vista previa de la portada" className="landing-copy-preview">
           <div inert>
+            <Brand previewCopy={preview} />
             <LandingPage previewCopy={preview} />
           </div>
         </section>

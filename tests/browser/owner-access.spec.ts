@@ -112,16 +112,23 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
   await page.getByRole('heading', { name: 'Textos de portada' }).click();
   await page.getByRole('button', { name: 'Editar textos de portada' }).click();
   await page.getByLabel('Titular principal').fill('Cuidado a su ritmo');
+  await page.getByLabel('Nombre público del negocio').fill('La Pelu de Lya');
+  await page.getByLabel('Primera frase de la franja').fill('Cada visita a su ritmo');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
   const preview = page.getByRole('region', { name: 'Vista previa de la portada' });
   await expect(preview.getByText('Cuidado a su ritmo', { exact: false })).toBeVisible();
+  await expect(preview.locator('.brand')).toHaveAttribute('aria-label', 'La Pelu de Lya, inicio');
   expect(published).toEqual({});
   await page.getByRole('button', { name: 'Publicar textos' }).click();
   await expect(page.getByText('Textos publicados en la portada.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidado a su ritmo');
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'La Pelu de Lya, inicio' }),
+  ).toBeVisible();
+  await expect(page.getByText('Cada visita a su ritmo')).toBeVisible();
 });
 
 test('comprueba la confirmación y limpia las contraseñas después de cambiarlas', async ({

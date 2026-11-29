@@ -15,6 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { useDemo } from '../data/demo-store';
+import { initialLandingCopy, type LandingCopy } from '../data/landing-copy';
+import { usePublicBusiness } from '../data/public-business';
 import {
   getClientToken,
   useClientLogout,
@@ -24,17 +26,28 @@ import { OwnerLogout } from '../features/management/OwnerAccess';
 import { Button } from './ui';
 
 /** Identidad textual acompañada del logotipo original facilitado para el proyecto. */
-export function Brand({ light = false }: { light?: boolean }) {
+export function Brand({
+  light = false,
+  previewCopy,
+}: {
+  light?: boolean;
+  previewCopy?: LandingCopy;
+}) {
+  const business = usePublicBusiness();
+  const copy = previewCopy ?? business.data?.landingCopy;
+  const name = copy?.businessName ?? initialLandingCopy.businessName;
   return (
-    <Link
-      to="/"
-      className={`brand ${light ? 'brand-light' : ''}`}
-      aria-label="La Guaupelu de Lya, inicio"
-    >
+    <Link to="/" className={`brand ${light ? 'brand-light' : ''}`} aria-label={`${name}, inicio`}>
       <img src="/logo.jpeg" alt="" />
       <span>
-        La Guaupelu <i>de Lya</i>
-        <small>PELUQUERÍA CANINA Y FELINA</small>
+        {name === initialLandingCopy.businessName ? (
+          <>
+            La Guaupelu <i>de Lya</i>
+          </>
+        ) : (
+          name
+        )}
+        <small>{copy?.businessTagline ?? initialLandingCopy.businessTagline}</small>
       </span>
     </Link>
   );
