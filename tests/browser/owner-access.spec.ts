@@ -64,6 +64,7 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await page.getByLabel('Contraseña').fill('test-password');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/gestion\/configuracion$/);
+  await page.getByRole('heading', { name: 'Contacto de la web' }).click();
   await page.getByLabel('Teléfono').fill('600555444');
   await page.getByRole('button', { name: 'Publicar contacto' }).click();
   await expect(page.getByText('Contacto publicado en la web.')).toBeVisible();
@@ -72,7 +73,10 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await page.goto('/gestion');
   await expect(page).toHaveURL(/\/acceso-gestion$/);
   await page.goto('/');
-  await expect(page.getByRole('link', { name: '600555444' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Llamar al local' })).toHaveAttribute(
+    'href',
+    'tel:+34600555444',
+  );
 });
 
 test('comprueba la confirmación y limpia las contraseñas después de cambiarlas', async ({
@@ -92,6 +96,7 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
     return route.fulfill({ status: 204 });
   });
   await page.goto('/gestion/configuracion');
+  await page.getByRole('heading', { name: 'Cambiar contraseña' }).click();
   await page.getByLabel('Contraseña actual').fill('previous-password');
   await page.getByLabel('Nueva contraseña', { exact: true }).fill('replacement-password');
   await page.getByLabel('Repite la nueva contraseña').fill('different-password');

@@ -14,7 +14,14 @@ import { CatalogWorkspace } from './CatalogWorkspace';
 
 const catalogUrl = '/api/management/services';
 const catalogKey = ['owner-catalog'];
-type ManagedService = Service & { extraIds?: string[] };
+type ManagedService = Service & {
+  extraIds?: string[];
+  knotMinutes?: number;
+  bookingMode?: 'DIRECT' | 'APPROVAL' | 'CONTACT';
+  allowDirectAuthorization?: boolean;
+  maintenanceBaseId?: string | null;
+  maintenanceDays?: number;
+};
 
 /** Catálogo de gestión que publica los servicios disponibles en la web. */
 export function CatalogPage() {
@@ -72,6 +79,11 @@ export function CatalogPage() {
       description: String(data.get('description')).trim(),
       price,
       duration,
+      knotMinutes: Number(data.get('knotMinutes')),
+      bookingMode: data.get('bookingMode'),
+      allowDirectAuthorization: data.get('allowDirectAuthorization') === 'on',
+      maintenanceBaseId: data.get('maintenanceBaseId'),
+      maintenanceDays: Number(data.get('maintenanceDays')),
       species,
       active: data.get('active') === 'on',
       extraIds,
@@ -171,6 +183,73 @@ export function CatalogPage() {
               />
             </Field>
           </div>
+          <Field
+            label="Minutos adicionales por nudos (0 para desactivar)"
+            htmlFor="service-knot-minutes"
+          >
+            <input
+              id="service-knot-minutes"
+              name="knotMinutes"
+              type="number"
+              min="0"
+              max="2147483647"
+              step="1"
+              required
+              defaultValue={current?.knotMinutes ?? 0}
+            />
+          </Field>
+          <Field label="Cómo se reserva" htmlFor="service-booking-mode">
+            <select
+              id="service-booking-mode"
+              name="bookingMode"
+              defaultValue={current?.bookingMode ?? 'DIRECT'}
+            >
+              <option value="DIRECT">Reserva directa</option>
+              <option value="APPROVAL">Solicitud que debo aprobar</option>
+              <option value="CONTACT">Contacto previo</option>
+            </select>
+          </Field>
+          <label className="checkbox-line">
+            <input
+              type="checkbox"
+              name="allowDirectAuthorization"
+              defaultChecked={current?.allowDirectAuthorization}
+            />
+            Permitir autorizaciones por perro en servicios con aprobación (por ejemplo, stripping)
+          </label>
+          <Field
+            label="Servicio habitual de referencia para la iguala"
+            htmlFor="service-maintenance-base"
+          >
+            <select
+              id="service-maintenance-base"
+              name="maintenanceBaseId"
+              defaultValue={current?.maintenanceBaseId ?? ''}
+            >
+              <option value="">Sin tarifa de mantenimiento</option>
+              {catalog.data
+                ?.filter((service) => service.id !== current?.id && !service.maintenanceBaseId)
+                .map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field
+            label="Plazo de la iguala (días desde la última visita)"
+            htmlFor="service-maintenance-days"
+          >
+            <input
+              id="service-maintenance-days"
+              name="maintenanceDays"
+              type="number"
+              min="1"
+              step="1"
+              required
+              defaultValue={current?.maintenanceDays ?? 35}
+            />
+          </Field>
           <fieldset>
             <legend>Especies atendidas</legend>
             <div className="choice-row">

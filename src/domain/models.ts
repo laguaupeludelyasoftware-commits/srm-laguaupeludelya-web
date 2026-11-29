@@ -1,6 +1,7 @@
 /** Contratos de demostración. La API futura será la autoridad de permisos y disponibilidad. */
 export type Species = 'Perro' | 'Gato';
-export type AppointmentStatus = 'confirmed' | 'attended' | 'cancelled' | 'rejected' | 'absent';
+export type AppointmentStatus =
+  'confirmed' | 'pending' | 'attended' | 'cancelled' | 'rejected' | 'absent';
 export interface Client {
   id: string;
   name: string;

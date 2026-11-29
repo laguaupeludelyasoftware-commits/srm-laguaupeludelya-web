@@ -24,6 +24,7 @@ export function ManualBooking({
   const [petId, setPet] = useState('');
   const [serviceId, setService] = useState('');
   const [extraIds, setExtras] = useState<string[]>([]);
+  const [hasKnots, setHasKnots] = useState(false);
   const [date, setDate] = useState(day);
   const [startsAt, setStart] = useState('');
   const [error, setError] = useState('');
@@ -52,6 +53,7 @@ export function ManualBooking({
     setPet(id);
     setService('');
     setExtras([]);
+    setHasKnots(false);
     setStart('');
   }
 
@@ -84,15 +86,15 @@ export function ManualBooking({
   const quote = useBookingQuote(
     appointmentsUrl,
     ownerToken(),
-    bookingParams({ clientId, petId, serviceId }, extraIds),
+    bookingParams({ clientId, petId, serviceId }, extraIds, hasKnots),
     canQuote,
   );
   const canSearch = !!(canQuote && date && quote.isSuccess && !quote.isPlaceholderData);
   const slots = useQuery({
-    queryKey: ['owner-availability', clientId, petId, serviceId, date, extraIds],
+    queryKey: ['owner-availability', clientId, petId, serviceId, date, extraIds, hasKnots],
     enabled: canSearch,
     queryFn: async ({ signal }): Promise<string[]> => {
-      const params = bookingParams({ clientId, petId, serviceId, date }, extraIds);
+      const params = bookingParams({ clientId, petId, serviceId, date }, extraIds, hasKnots);
       return (await ownerRequest(`${appointmentsUrl}/availability?${params}`, { signal })).json();
     },
   });
@@ -112,6 +114,9 @@ export function ManualBooking({
           serviceId,
           startsAt,
           extraIds,
+          hasKnots,
+          respectMaintenancePrice:
+            new FormData(event.currentTarget).get('respectMaintenancePrice') === 'on',
           expectedPrice: quote.data.price,
           expectedDuration: quote.data.duration,
           expectedPriceMax: quote.data.priceMax ?? quote.data.price,
@@ -212,6 +217,7 @@ export function ManualBooking({
                 onValueChange={(id) => {
                   setService(id);
                   setExtras([]);
+                  setHasKnots(false);
                   setStart('');
                 }}
                 placeholder="Selecciona un servicio"
@@ -225,6 +231,11 @@ export function ManualBooking({
               <BookingExtras
                 quote={quote}
                 selected={extraIds}
+                hasKnots={hasKnots}
+                onKnotsChange={(checked) => {
+                  setHasKnots(checked);
+                  setStart('');
+                }}
                 onChange={(ids) => {
                   setExtras(ids);
                   setStart('');
@@ -243,6 +254,18 @@ export function ManualBooking({
                 }}
               />
             </Field>
+            {quote.data?.maintenanceUntil && date > quote.data.maintenanceUntil && (
+              <label className="checkbox-line">
+                <input
+                  key={`${petId}:${serviceId}:${date}`}
+                  type="checkbox"
+                  name="respectMaintenancePrice"
+                  required
+                />
+                Respetar el precio de iguala. Confirmo que no había hueco en plazo y que esta es la
+                cita disponible más cercana al cumplimiento del mes.
+              </label>
+            )}
             <Field label="Hora de Madrid" htmlFor="booking-time">
               <SelectField
                 id="booking-time"

@@ -27,6 +27,11 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
     species: ['Perro'],
     active: false,
     extraIds: [extra.id],
+    knotMinutes: 0,
+    bookingMode: 'DIRECT',
+    allowDirectAuthorization: false,
+    maintenanceBaseId: '',
+    maintenanceDays: 35,
   };
   let savedService = false;
   await page.route('**/api/management/services', (route) => {
@@ -224,6 +229,18 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
       ],
     }),
   );
+  let authorizedDuration: number | null = null;
+  await page.route('**/api/management/services/pet-authorizations/pet', (route) =>
+    route.fulfill({
+      json: [{ serviceId: 'stripping', name: 'Stripping', duration: authorizedDuration }],
+    }),
+  );
+  await page.route('**/api/management/services/pet-authorizations/pet/stripping', (route) => {
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().postDataJSON()).toEqual({ duration: 90 });
+    authorizedDuration = 90;
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/public/business', (route) =>
     route.fulfill({
       json: {
@@ -350,10 +367,21 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await page.getByRole('button', { name: /Milo, 11:00, 60 min/ }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Ficha de Milo' }).click();
   await expect(page.getByText('Baño anterior')).toBeVisible();
+  const authorizations = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Autorizaciones de reserva' }),
+  });
+  await authorizations.getByLabel('Servicio', { exact: true }).selectOption('stripping');
+  await authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)').fill('90');
+  await authorizations.getByRole('button', { name: 'Guardar autorización' }).click();
+  await expect(authorizations.getByText('Autorización guardada.')).toBeVisible();
   await page.getByLabel('Edad aproximada (meses)').fill('36');
   await page.getByRole('button', { name: 'Guardar ficha' }).click();
   await expect(page.getByText('Ficha guardada.')).toBeVisible();
   await page.reload();
+  await authorizations.getByLabel('Servicio', { exact: true }).selectOption('stripping');
+  await expect(
+    authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)'),
+  ).toHaveValue('90');
   await expect(page.getByLabel('Edad aproximada (meses)')).toHaveValue('36');
   await page.getByRole('link', { name: 'Volver a la ficha de Ana' }).click();
   await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(

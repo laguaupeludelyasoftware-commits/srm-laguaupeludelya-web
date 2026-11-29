@@ -104,6 +104,7 @@ export function appointmentDate(value: string): string {
 
 export const statusLabels = {
   confirmed: 'Confirmada',
+  pending: 'Pendiente de aprobación',
   attended: 'Realizada',
   cancelled: 'Cancelada',
   rejected: 'Rechazada',

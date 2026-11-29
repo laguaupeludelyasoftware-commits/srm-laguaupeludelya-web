@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui';
 import { businessDays, usePublicBusiness } from '../../data/public-business';
-import { euros } from '../../domain/rules';
 
 import { whatsappNumber } from '../../lib/whatsapp';
 import { LandingContactActions } from './LandingContactActions';
@@ -48,6 +47,12 @@ export function LandingPage() {
 
   function renderService(service: (typeof services)[number], index: number) {
     const Icon = icons[index % icons.length];
+    const contactOnly = service.bookingMode === 'CONTACT' || !service.species.includes('Perro');
+    const action = contactOnly
+      ? 'Contactar'
+      : service.bookingMode === 'APPROVAL'
+        ? 'Solicitar cita'
+        : 'Reservar cita';
     return (
       <article className="service-card" key={service.id}>
         <div className="service-card-top">
@@ -59,16 +64,24 @@ export function LandingPage() {
         <h3>{service.name}</h3>
         <p>{service.description}</p>
         <div className="service-card-bottom">
-          <span>
-            {service.duration} min · <strong>desde {euros(service.price)}</strong>
-          </span>
-          <Link
-            to={`/reservar?${new URLSearchParams({ servicio: service.id })}`}
-            aria-label={`Reservar ${service.name}`}
-            className="round-link"
-          >
-            <ArrowUpRight size={20} />
-          </Link>
+          <span>{action}</span>
+          {contactOnly ? (
+            <a
+              href="#contacto"
+              className="round-link"
+              aria-label={`Contactar sobre ${service.name}`}
+            >
+              <ArrowUpRight size={20} />
+            </a>
+          ) : (
+            <Link
+              to={`/reservar?${new URLSearchParams({ servicio: service.id })}`}
+              aria-label={`${service.bookingMode === 'APPROVAL' ? 'Solicitar' : 'Reservar'} ${service.name}`}
+              className="round-link"
+            >
+              <ArrowUpRight size={20} />
+            </Link>
+          )}
         </div>
       </article>
     );

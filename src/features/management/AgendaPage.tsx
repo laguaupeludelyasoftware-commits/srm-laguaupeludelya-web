@@ -27,12 +27,21 @@ type AgendaAppointment = Pick<
   'id' | 'startsAt' | 'duration' | 'price' | 'serviceName' | 'status'
 > & { petName: string; clientName: string };
 type StoredAppointment = Omit<AgendaAppointment, 'status'> & {
-  status: 'CONFIRMED' | 'CANCELLED_ON_TIME' | 'CANCELLED_LATE' | 'ATTENDED' | 'ABSENT' | 'REJECTED';
+  status:
+    | 'PENDING'
+    | 'CONFIRMED'
+    | 'CANCELLED_ON_TIME'
+    | 'CANCELLED_LATE'
+    | 'ATTENDED'
+    | 'ABSENT'
+    | 'REJECTED';
   canRecordAttendance: boolean;
   clientId: string;
   petId: string;
   clientPhone?: string;
   extraNames?: string[];
+  hasKnots?: boolean;
+  maintenanceExceptionRequired?: boolean;
   variantName?: string | null;
   priceMax?: number | null;
   treatment?: Treatment | null;
@@ -40,6 +49,7 @@ type StoredAppointment = Omit<AgendaAppointment, 'status'> & {
 
 const storedStatuses: Record<StoredAppointment['status'], Appointment['status']> = {
   CONFIRMED: 'confirmed',
+  PENDING: 'pending',
   CANCELLED_ON_TIME: 'cancelled',
   CANCELLED_LATE: 'cancelled',
   ATTENDED: 'attended',
@@ -127,6 +137,14 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
     queryFn: async ({ signal }): Promise<StoredAppointment[]> =>
       (await ownerRequest(`${appointmentsUrl}?from=${from}&until=${until}`, { signal })).json(),
   });
+  const pendingApproval = useQuery({
+    queryKey: ['owner-agenda', 'pending-approval'],
+    enabled: !demo,
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }): Promise<{ startsAt: string | null }> =>
+      (await ownerRequest(`${appointmentsUrl}/pending-approval`, { signal })).json(),
+  });
+  const nextRequestDay = pendingApproval.data?.startsAt?.slice(0, 10);
   const appointments: AgendaAppointment[] = demo
     ? state.appointments.map((appointment) => ({
         ...appointment,
@@ -182,10 +200,11 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
   const storedAppointment = agenda.data?.find((a) => a.id === selected);
   async function updateAppointment(
     id: string,
-    action: 'attendance' | 'reject' | 'treatment',
-    payload:
+    action: 'attendance' | 'reject' | 'treatment' | 'approve',
+    payload?:
       | { attended: boolean; validate: boolean; treatment?: Treatment }
       | { reason: string }
+      | { respectMaintenancePrice: boolean }
       | Treatment,
   ) {
     setAttendancePending(true);
@@ -383,6 +402,18 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
             >
               <ChevronRight size={19} />
             </Button>
+            {nextRequestDay && (
+              <Button
+                variant="outline"
+                size="small"
+                onClick={() => {
+                  setDay(nextRequestDay);
+                  setView('day');
+                }}
+              >
+                Ver próxima solicitud pendiente
+              </Button>
+            )}
             <Button variant="outline" size="small" onClick={() => setDay(today)}>
               Hoy
             </Button>
@@ -555,6 +586,7 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
             {bookingPrice(storedAppointment.price, storedAppointment.priceMax)}
           </p>
           {storedAppointment.variantName && <p>Variante: {storedAppointment.variantName}</p>}
+          {storedAppointment.hasKnots && <p>Nudos declarados · suplemento pendiente de valorar.</p>}
           {!!storedAppointment.extraNames?.length && (
             <p>Extras: {storedAppointment.extraNames.join(', ')}</p>
           )}
@@ -643,7 +675,29 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
               </Button>
             </div>
           )}
-          {storedAppointment.status === 'CONFIRMED' &&
+          {storedAppointment.status === 'PENDING' &&
+            !rejecting &&
+            storedAppointment.maintenanceExceptionRequired && (
+              <p>
+                La cita supera el plazo de la iguala. Respeta el precio si no había hueco en plazo y
+                esta es la cita disponible más cercana al cumplimiento del mes.
+              </p>
+            )}
+          {storedAppointment.status === 'PENDING' && !rejecting && (
+            <Button
+              disabled={attendancePending}
+              onClick={() =>
+                void updateAppointment(storedAppointment.id, 'approve', {
+                  respectMaintenancePrice: storedAppointment.maintenanceExceptionRequired ?? false,
+                })
+              }
+            >
+              {storedAppointment.maintenanceExceptionRequired
+                ? 'Aprobar respetando la iguala'
+                : 'Aprobar solicitud'}
+            </Button>
+          )}
+          {(storedAppointment.status === 'CONFIRMED' || storedAppointment.status === 'PENDING') &&
             (rejecting ? (
               <form
                 className="form-stack"
@@ -675,7 +729,9 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
                 disabled={attendancePending}
                 onClick={() => setRejecting(true)}
               >
-                Cancelar desde el negocio
+                {storedAppointment.status === 'PENDING'
+                  ? 'Rechazar solicitud'
+                  : 'Cancelar desde el negocio'}
               </Button>
             ))}
           {attendanceError && <Notice error>{attendanceError}</Notice>}

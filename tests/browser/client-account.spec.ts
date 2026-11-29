@@ -56,6 +56,7 @@ test('añade la primera mascota y reserva un hueco libre con el correo pendiente
         serviceId: 'bath',
         startsAt,
         extraIds: [],
+        hasKnots: false,
         expectedPrice: 25,
         expectedDuration: 45,
         expectedPriceMax: 25,

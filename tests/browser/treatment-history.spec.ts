@@ -56,13 +56,13 @@ test('cierra una visita, corrige el tratamiento y lo consulta en la ficha', asyn
   await page.getByLabel('Cambios respecto a la reserva (opcional)').fill('Acabado a tijera');
   await page.getByLabel('Para la próxima visita (opcional)').fill('Revisar el manto');
   await page.getByRole('button', { name: 'Confirmar asistencia' }).click();
-  await expect(page.getByText('Baño y cepillado')).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Baño y cepillado' })).toBeVisible();
   await page.getByRole('button', { name: 'Editar tratamiento' }).click();
   await page.getByLabel('Para la próxima visita (opcional)').fill('Traer su cepillo');
   await page.getByRole('button', { name: 'Guardar tratamiento' }).click();
-  await expect(page.getByText('Traer su cepillo')).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Traer su cepillo' })).toBeVisible();
   await page.getByRole('link', { name: 'Ficha de Milo' }).click();
   await expect(page.getByRole('heading', { name: 'Historial de citas' })).toBeVisible();
-  await expect(page.getByText('Traer su cepillo')).toBeVisible();
-  await expect(page.getByText('Baño y cepillado')).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Traer su cepillo' })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Baño y cepillado' })).toBeVisible();
 });

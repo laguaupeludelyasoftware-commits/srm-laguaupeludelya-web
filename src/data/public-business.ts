@@ -17,9 +17,11 @@ export const businessDays = [
   'Domingo',
 ];
 
+export type BookingMode = 'DIRECT' | 'APPROVAL' | 'CONTACT';
+
 interface PublicBusiness {
   contact: { phone: string; address: string } | null;
-  services: Omit<Service, 'active'>[];
+  services: (Omit<Service, 'active'> & { bookingMode?: BookingMode })[];
   hours?: BusinessInterval[];
 }
 

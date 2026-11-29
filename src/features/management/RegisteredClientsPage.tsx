@@ -7,6 +7,7 @@ import { Button, EmptyState, Field, Notice } from '../../components/ui';
 import { ClientPets } from '../customer/ClientPets';
 import { ownerToken } from './OwnerAccess';
 import { ManagementClientProfile, ManagementPetProfile } from './ManagementProfile';
+import { PetBookingAuthorization } from './PetBookingAuthorization';
 
 interface RegisteredClient {
   id: string;
@@ -104,6 +105,7 @@ export function RegisteredClientsPage() {
                   clientId={selected.id}
                   selectedPetId={petId}
                 />
+                <PetBookingAuthorization key={`authorization-${petId}`} petId={petId} />
                 <ManagementPetProfile
                   key={petId}
                   path={`/api/management/clients/${encodeURIComponent(selected.id)}/pets/${encodeURIComponent(petId)}`}

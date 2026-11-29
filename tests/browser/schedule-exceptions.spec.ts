@@ -54,16 +54,19 @@ test('bloquea unas horas y muestra las citas que impiden cerrar el día', async 
   });
 
   await page.goto('/gestion/configuracion');
+  await page.getByRole('heading', { name: 'Horarios excepcionales' }).click();
   await page.getByLabel('Inicio del bloqueo').fill('12:00');
   await page.getByLabel('Fin del bloqueo').fill('14:00');
   await page.getByRole('button', { name: 'Aplicar bloqueo' }).click();
   await page.getByRole('button', { name: 'Guardar excepción' }).click();
   await expect(page.getByText('Excepción guardada.')).toBeVisible();
   await page.reload();
+  await page.getByRole('heading', { name: 'Horarios excepcionales' }).click();
   await expect(page.getByLabel('Apertura del tramo 2')).toHaveValue('14:00');
   await page.getByRole('button', { name: 'Cerrar todo el día' }).click();
   await page.getByRole('button', { name: 'Guardar excepción' }).click();
   await expect(page.getByText('10:00–11:00 · Milo · Baño')).toBeVisible();
   await page.reload();
+  await page.getByRole('heading', { name: 'Horarios excepcionales' }).click();
   await expect(page.getByLabel('Apertura del tramo 2')).toHaveValue('14:00');
 });

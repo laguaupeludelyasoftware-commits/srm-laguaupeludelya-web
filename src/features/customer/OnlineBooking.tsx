@@ -26,7 +26,14 @@ type Visit = {
   price: number;
   serviceName: string;
   petName: string;
-  status: 'CONFIRMED' | 'CANCELLED_ON_TIME' | 'CANCELLED_LATE' | 'ATTENDED' | 'ABSENT' | 'REJECTED';
+  status:
+    | 'PENDING'
+    | 'CONFIRMED'
+    | 'CANCELLED_ON_TIME'
+    | 'CANCELLED_LATE'
+    | 'ATTENDED'
+    | 'ABSENT'
+    | 'REJECTED';
   canCancel: boolean;
   cancellationHours: number;
   rejectionReason: string | null;
@@ -37,6 +44,7 @@ type Visit = {
 
 const visitLabels: Record<Visit['status'], string> = {
   CONFIRMED: 'Confirmada',
+  PENDING: 'Pendiente de aprobación',
   CANCELLED_ON_TIME: 'Cancelada en plazo',
   CANCELLED_LATE: 'Cancelada fuera de plazo',
   ATTENDED: 'Realizada',
@@ -60,6 +68,7 @@ export function OnlineBooking({
   const [petId, setPet] = useState('');
   const [serviceId, setService] = useState(params.get('servicio') ?? '');
   const [extraIds, setExtras] = useState<string[]>([]);
+  const [hasKnots, setHasKnots] = useState(false);
   const [date, setDate] = useState('');
   const today = madridDate.format(new Date());
   const [weekStart, setWeekStart] = useState(today);
@@ -89,19 +98,22 @@ export function OnlineBooking({
   });
   const now = madridDateTime.format(new Date()).replace(' ', 'T');
   const hasUpcomingVisit = !!visits.data?.some(
-    (visit) => visit.status === 'CONFIRMED' && visit.startsAt >= now,
+    (visit) =>
+      (visit.status === 'CONFIRMED' || visit.status === 'PENDING') && visit.startsAt >= now,
   );
   const bookingBlocked = !inPersonValidated && hasUpcomingVisit;
   const pet = pets.data?.find((entry) => entry.id === petId);
   const services = business.data?.services.filter(
-    (service) => !pet || service.species.includes(pet.species),
+    (service) =>
+      service.bookingMode !== 'CONTACT' &&
+      (!pet || (pet.species !== 'Gato' && service.species.includes(pet.species))),
   );
   const selected = services?.find((entry) => entry.id === serviceId);
   const canQuote = !!(pet && selected);
   const quote = useBookingQuote(
     url,
     token,
-    bookingParams({ petId, serviceId }, extraIds),
+    bookingParams({ petId, serviceId }, extraIds, hasKnots),
     canQuote,
   );
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
@@ -109,13 +121,13 @@ export function OnlineBooking({
     !showingVisits && !bookingBlocked && canQuote && quote.isSuccess && !quote.isPlaceholderData;
   const availability = useQueries({
     queries: days.map((day) => ({
-      queryKey: ['online-booking-slots', token, petId, serviceId, day, extraIds],
+      queryKey: ['online-booking-slots', token, petId, serviceId, day, extraIds, hasKnots],
       enabled: canCheckAvailability && day >= today,
       gcTime: 0,
       retry: false,
       queryFn: async ({ signal }): Promise<string[]> => {
         const result = await request(
-          `${url}/availability?${bookingParams({ date: day, petId, serviceId }, extraIds)}`,
+          `${url}/availability?${bookingParams({ date: day, petId, serviceId }, extraIds, hasKnots)}`,
           { signal },
         );
         if (result.status === 403)
@@ -158,6 +170,7 @@ export function OnlineBooking({
                 serviceId,
                 startsAt: start,
                 extraIds,
+                hasKnots,
                 expectedPrice: quote.data?.price,
                 expectedDuration: quote.data?.duration,
                 expectedPriceMax: quote.data?.priceMax ?? quote.data?.price,
@@ -168,7 +181,16 @@ export function OnlineBooking({
       if (result.status === 409)
         throw new Error('La cita o el hueco ya no están disponibles. Revisa tus citas.');
       if (!result.ok) throw new Error('No se pudo completar la operación.');
-      setMessage(visitId ? 'Cita cancelada.' : 'Cita confirmada.');
+      const status = result.headers.get('content-type')?.includes('application/json')
+        ? (await result.json()).status
+        : undefined;
+      setMessage(
+        status === 'PENDING'
+          ? 'Solicitud enviada. El hueco queda reservado mientras Nazaret responde.'
+          : visitId
+            ? 'Cita cancelada.'
+            : 'Cita confirmada.',
+      );
       setCancelId('');
       if (!visitId) setParams(visitsParams, { replace: true });
     } catch (failure) {
@@ -278,6 +300,7 @@ export function OnlineBooking({
                         if (next && selected && !selected.species.includes(next.species))
                           setService('');
                         setExtras([]);
+                        setHasKnots(false);
                         setStart('');
                       }}
                     >
@@ -297,6 +320,7 @@ export function OnlineBooking({
                       onChange={(event) => {
                         setService(event.target.value);
                         setExtras([]);
+                        setHasKnots(false);
                         setStart('');
                       }}
                     >
@@ -308,10 +332,20 @@ export function OnlineBooking({
                       ))}
                     </select>
                   </Field>
+                  {pet?.species === 'Gato' && (
+                    <Notice>
+                      Para peluquería felina, <Link to="/#contacto">contacta con Nazaret</Link>.
+                    </Notice>
+                  )}
                   {canQuote ? (
                     <BookingExtras
                       quote={quote}
                       selected={extraIds}
+                      hasKnots={hasKnots}
+                      onKnotsChange={(checked) => {
+                        setHasKnots(checked);
+                        setStart('');
+                      }}
                       onChange={(ids) => {
                         setExtras(ids);
                         setStart('');
@@ -440,7 +474,9 @@ export function OnlineBooking({
                       !canCheckAvailability || !availableStart || pending || quote.isFetching
                     }
                   >
-                    Confirmar cita
+                    {(quote.data?.requiresApproval ?? selected?.bookingMode === 'APPROVAL')
+                      ? 'Solicitar cita'
+                      : 'Confirmar cita'}
                   </Button>
                 </form>
               )}

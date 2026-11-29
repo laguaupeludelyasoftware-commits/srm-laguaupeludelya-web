@@ -8,12 +8,16 @@ type Quote = {
   priceMax?: number | null;
   variantName?: string | null;
   duration: number;
+  knotMinutes?: number;
+  requiresApproval?: boolean;
+  maintenanceUntil?: string | null;
   availableExtras: Extra[];
 };
 
-export function bookingParams(values: Record<string, string>, extras: string[]) {
+export function bookingParams(values: Record<string, string>, extras: string[], hasKnots = false) {
   const params = new URLSearchParams(values);
   extras.forEach((id) => params.append('extraIds', id));
+  if (hasKnots) params.set('hasKnots', 'true');
   return params;
 }
 
@@ -25,6 +29,7 @@ export function useBookingQuote(
 ) {
   const selection = new URLSearchParams(params);
   selection.delete('extraIds');
+  selection.delete('hasKnots');
   const serviceKey = selection.toString();
   return useQuery<Quote>({
     queryKey: ['booking-quote', path, token, serviceKey, params.toString()],
@@ -38,6 +43,9 @@ export function useBookingQuote(
         signal,
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (response.status === 422) {
+        throw new Error('Contacta con Nazaret si desconoces la raza y el manto de tu perro.');
+      }
       if (!response.ok) throw new Error('No se pudo calcular el precio y la duración.');
       return response.json();
     },
@@ -48,10 +56,14 @@ export function BookingExtras({
   quote,
   selected,
   onChange,
+  hasKnots,
+  onKnotsChange,
 }: {
   quote: ReturnType<typeof useBookingQuote>;
   selected: string[];
   onChange: (ids: string[]) => void;
+  hasKnots: boolean;
+  onKnotsChange: (checked: boolean) => void;
 }) {
   if (quote.isError)
     return (
@@ -60,9 +72,17 @@ export function BookingExtras({
         <Button
           type="button"
           variant="outline"
-          onClick={() => (selected.length ? onChange([]) : void quote.refetch())}
+          onClick={() => {
+            if (hasKnots) onKnotsChange(false);
+            else if (selected.length) onChange([]);
+            else void quote.refetch();
+          }}
         >
-          {selected.length ? 'Quitar extras y recalcular' : 'Reintentar cálculo'}
+          {hasKnots
+            ? 'Quitar aviso de nudos y recalcular'
+            : selected.length
+              ? 'Quitar extras y recalcular'
+              : 'Reintentar cálculo'}
         </Button>
       </>
     );
@@ -70,6 +90,19 @@ export function BookingExtras({
   return (
     <>
       {quote.data.variantName && <p>Variante aplicada: {quote.data.variantName}</p>}
+      {!!quote.data.knotMinutes && (
+        <div>
+          <label className="checkbox-line">
+            <input
+              type="checkbox"
+              checked={hasKnots}
+              onChange={(event) => onKnotsChange(event.target.checked)}
+            />
+            ¿Tu perro tiene nudos? · +{quote.data.knotMinutes} min
+          </label>
+          {hasKnots && <p>Nazaret valorará en el local si corresponde un suplemento.</p>}
+        </div>
+      )}
       {quote.data.availableExtras.length > 0 && (
         <fieldset>
           <legend>Extras opcionales</legend>
@@ -95,7 +128,7 @@ export function BookingExtras({
       <p aria-live="polite">
         {quote.isPlaceholderData
           ? 'Recalculando precio y duración…'
-          : `Total${quote.data.priceMax != null && quote.data.priceMax > quote.data.price ? ' orientativo' : ''}: ${bookingPrice(quote.data.price, quote.data.priceMax)} · ${quote.data.duration} min`}
+          : `Total orientativo: ${bookingPrice(quote.data.price, quote.data.priceMax)} · ${quote.data.duration} min`}
       </p>
     </>
   );
