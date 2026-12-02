@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
+import { Mail, Phone, Plus, ShieldCheck, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../../components/layout';
-import { Button, EmptyState, Field, Notice } from '../../components/ui';
+import { Button, EmptyState, Field, Modal, Notice } from '../../components/ui';
 import { ClientPets } from '../customer/ClientPets';
+import { InlineBookingProfile } from './InlineBookingProfile';
 import { ownerRequest, ownerToken } from './OwnerAccess';
 import {
   ManagementPagination,
@@ -30,6 +31,8 @@ export function RegisteredClientsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [confirming, setConfirming] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [savingClient, setSavingClient] = useState(false);
   const term = useManagementSearch(search);
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -104,7 +107,36 @@ export function RegisteredClientsPage() {
             ? (selected.email ?? 'Ficha presencial sin cuenta web.')
             : 'Consulta las fichas de clientes y sus mascotas.'
         }
+        action={
+          !selectedId && (
+            <Button type="button" onClick={() => setCreating(true)}>
+              <Plus size={17} aria-hidden="true" /> Nuevo cliente
+            </Button>
+          )
+        }
       />
+      <Modal
+        title="Nuevo cliente"
+        description="Da de alta al cliente y a su primera mascota."
+        open={creating}
+        onOpenChange={(open) => {
+          if (!savingClient) setCreating(open);
+        }}
+      >
+        <InlineBookingProfile
+          saving={savingClient}
+          setSaving={setSavingClient}
+          onBack={() => setCreating(false)}
+          backLabel="Cancelar"
+          onSaved={(_, client) => {
+            if (!client) return;
+            setCreating(false);
+            void queryClient.invalidateQueries({ queryKey: clientsKey });
+            void queryClient.invalidateQueries({ queryKey: ['booking-clients'] });
+            navigate(`/gestion/clientes?cliente=${encodeURIComponent(client.id)}`);
+          }}
+        />
+      </Modal>
       <div className="management-stack">
         {listing.isPending && <p role="status">Cargando clientes…</p>}
         {listing.isError && (

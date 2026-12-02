@@ -23,9 +23,9 @@ test('mantiene el separador de la landing en una sola línea al cambiar el ancho
   }
 
   await page.setViewportSize({ width: 320, height: 740 });
-  expect(await visiblePhrases()).toBe(2);
+  await expect.poll(visiblePhrases).toBe(2);
   await page.setViewportSize({ width: 1440, height: 900 });
-  expect(await visiblePhrases()).toBe(4);
+  await expect.poll(visiblePhrases).toBe(4);
 });
 
 test('pide una cuenta para reservar y conserva el servicio elegido al registrarse', async ({
@@ -111,6 +111,7 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await expect(page).toHaveURL(/\/reservar\?servicio=bano-publicado$/);
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');
+  await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Guardar mascota y continuar' }).click();
   await expect(page.getByLabel('Servicio')).toHaveValue('bano-publicado');
   await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();

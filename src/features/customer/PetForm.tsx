@@ -29,9 +29,15 @@ export function PetForm({ clientId, onSaved }: { clientId: string; onSaved: () =
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const pet = readPetFields(event.currentTarget);
-    const { name, species, weight } = pet;
-    if (!name || !state.settings.species.includes(species) || weight <= 0 || weight > 150) {
-      setError('Revisa nombre, especie y peso.');
+    const { name, species, weight, breed } = pet;
+    if (
+      !name ||
+      !breed ||
+      !state.settings.species.includes(species) ||
+      weight <= 0 ||
+      weight > 150
+    ) {
+      setError('Revisa el nombre, la especie, el peso y la raza.');
       return;
     }
     update((draft) =>
@@ -103,8 +109,15 @@ export function PetFields({
         </Field>
       </div>
       <div className="form-grid">
-        <Field label="Raza (opcional)" htmlFor="pet-breed">
-          <input id="pet-breed" name="breed" maxLength={80} defaultValue={pet?.breed} />
+        <Field label="Raza" htmlFor="pet-breed" hint="Si es mestizo, indica Mestizo.">
+          <input
+            id="pet-breed"
+            name="breed"
+            required
+            pattern={String.raw`.*\S.*`}
+            maxLength={80}
+            defaultValue={pet?.breed}
+          />
         </Field>
         <Field label="Pelaje" htmlFor="pet-coat">
           {petSelect('coat', coatOptions, pet?.coat ?? 'No lo sé')}

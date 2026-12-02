@@ -72,7 +72,7 @@ export function ClientPets({
         },
       );
       if (response.status === 400) {
-        setError('Revisa el nombre, la especie y el peso de la mascota.');
+        setError('Revisa el nombre, la especie, el peso y la raza de la mascota.');
         return;
       }
       if (response.status === 401 || response.status === 403) {

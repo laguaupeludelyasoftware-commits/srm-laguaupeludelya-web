@@ -17,12 +17,14 @@ export function InlineBookingProfile({
   saving,
   setSaving,
   onBack,
+  backLabel = 'Volver a la cita',
   onSaved,
 }: {
   clientId?: string;
   saving: boolean;
   setSaving: (saving: boolean) => void;
   onBack: () => void;
+  backLabel?: string;
   onSaved: (pet: BookingPet, client?: BookingClient) => void;
 }) {
   const [error, setError] = useState('');
@@ -92,7 +94,7 @@ export function InlineBookingProfile({
             {saving ? 'Guardando…' : clientId ? 'Guardar mascota' : 'Guardar ficha y mascota'}
           </Button>
           <Button type="button" variant="outline" onClick={onBack}>
-            Volver a la cita
+            {backLabel}
           </Button>
         </div>
       </fieldset>

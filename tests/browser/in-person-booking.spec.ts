@@ -89,6 +89,7 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByLabel('Teléfono de contacto (opcional)').fill('600123456');
   await page.getByLabel('¿Cómo se llama?').fill('Lúa');
   await page.getByLabel('Peso aproximado (kg)').fill('12');
+  await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Guardar ficha y mascota' }).click();
   await expect(page.getByRole('combobox', { name: 'Cliente', exact: true })).toContainText(
     'Ana Pérez',
@@ -97,6 +98,7 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByRole('button', { name: 'Añadir mascota a este cliente' }).click();
   await page.getByLabel('¿Cómo se llama?').fill('Lola');
   await page.getByLabel('Peso aproximado (kg)').fill('8');
+  await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Guardar mascota', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Mascota', exact: true })).toHaveText('Lola');
   await page.getByRole('combobox', { name: 'Servicio', exact: true }).click();
@@ -105,4 +107,51 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByRole('option', { name: '11:00', exact: true }).click();
   await page.getByRole('button', { name: 'Guardar cita' }).click();
   await expect(page.getByRole('button', { name: /Lola, 11:00, 45 min/ })).toBeVisible();
+});
+
+test('da de alta un cliente y su mascota desde el directorio', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
+  await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/public/business', (route) => route.fulfill({ json: { services: [] } }));
+  const client = { id: 'onsite', name: 'Ana', email: null, hasAccount: false, phone: '' };
+  const pet = {
+    id: 'lua',
+    name: 'Lua',
+    species: 'Perro',
+    weight: 12,
+    breed: '',
+    coat: '',
+    notes: '',
+  };
+  await page.route('**/api/management/clients/page?*', (route) =>
+    route.fulfill({ json: { items: [], hasNext: false } }),
+  );
+  await page.route('**/api/management/clients', (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toMatchObject({
+      name: client.name,
+      phone: '',
+      pet: { name: pet.name, weight: pet.weight },
+    });
+    return route.fulfill({ status: 201, json: { client, pet } });
+  });
+  await page.route('**/api/management/clients/onsite/summary', (route) =>
+    route.fulfill({ json: client }),
+  );
+  await page.route('**/api/management/clients/onsite', (route) => route.fulfill({ json: client }));
+  await page.route('**/api/management/clients/onsite/pets', (route) =>
+    route.fulfill({ json: [pet] }),
+  );
+
+  await page.goto('/gestion/clientes');
+  await page.getByRole('button', { name: 'Nuevo cliente' }).click();
+  const form = page.getByRole('dialog', { name: 'Nuevo cliente' });
+  await form.getByLabel('Nombre del cliente').fill(client.name);
+  await form.getByLabel(/se llama/).fill(pet.name);
+  await form.getByLabel('Peso aproximado (kg)').fill(String(pet.weight));
+  await form.getByLabel('Raza', { exact: true }).fill('Mestizo');
+  await form.getByRole('button', { name: 'Guardar ficha y mascota' }).click();
+  await expect(page).toHaveURL(/[?]cliente=onsite$/);
+  await expect(page.getByRole('heading', { name: client.name })).toBeVisible();
+  await expect(page.getByText(pet.name, { exact: true })).toBeVisible();
 });

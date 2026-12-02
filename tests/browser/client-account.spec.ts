@@ -91,6 +91,11 @@ test('añade la primera mascota y reserva un hueco libre con el correo pendiente
   await expect(page.getByRole('button', { name: 'Confirmar cita' })).toHaveCount(0);
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');
+  const breed = page.getByLabel('Raza', { exact: true });
+  await expect(breed).toHaveAttribute('required', '');
+  await page.getByRole('button', { name: 'Guardar mascota y continuar' }).click();
+  await expect(breed).toBeFocused();
+  await breed.fill('Mestizo');
   await page.getByRole('button', { name: 'Guardar mascota y continuar' }).click();
   await expect(page.getByText('Paso 2 de 2')).toBeVisible();
   await expect(page.getByLabel('Servicio')).toHaveValue('bath');
