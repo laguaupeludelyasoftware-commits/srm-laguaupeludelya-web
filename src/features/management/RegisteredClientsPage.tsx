@@ -78,8 +78,6 @@ export function RegisteredClientsPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (response.status === 409)
-        throw new Error('Resuelve primero las citas activas del cliente.');
       if (!response.ok) throw new Error('No se pudo eliminar el cliente.');
     },
     onSuccess: async () => {
@@ -89,6 +87,7 @@ export function RegisteredClientsPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: clientsKey }),
         queryClient.invalidateQueries({ queryKey: ['booking-clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-agenda'] }),
       ]);
     },
   });
@@ -184,8 +183,10 @@ export function RegisteredClientsPage() {
                   {confirming ? (
                     <>
                       <p>
-                        ¿Eliminar la ficha de {selected.name}? Se desactivará su acceso y se
-                        conservará el historial de citas.
+                        ¿Eliminar la ficha de {selected.name}? Se borrarán definitivamente sus
+                        datos, sus mascotas y sus citas, incluidas las próximas. De las citas
+                        atendidas solo se guardarán la fecha, el servicio y el precio presupuestado,
+                        sin vincularlos al cliente.
                       </p>
                       {removal.isError && <Notice error>{removal.error.message}</Notice>}
                       <div className="choice-row">

@@ -217,7 +217,7 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await expect(page.getByRole('navigation', { name: 'Paginación' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Ver ficha de Bea' }).click();
   await page.getByRole('button', { name: 'Eliminar cliente' }).click();
-  await expect(page.getByText(/Se desactivará su acceso/)).toBeVisible();
+  await expect(page.getByText(/Se borrarán definitivamente/)).toBeVisible();
   expect(archived).toBe(false);
   await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
   await expect(page).toHaveURL(/\/gestion\/clientes$/);
