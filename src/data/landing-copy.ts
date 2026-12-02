@@ -48,5 +48,7 @@ export type LandingCopy = typeof initialLandingCopy & { logoImage?: string; phot
 /** El borrador usa bytes locales y la portada publicada recibe una URL del backend. */
 export function landingImageSource(value: string | undefined, fallback: string) {
   if (!value) return fallback;
-  return value.startsWith('/api/public/landing-image/') ? value : `data:image/webp;base64,${value}`;
+  return value.startsWith('/api/public/landing-image/') || value.startsWith('blob:')
+    ? value
+    : `data:image/webp;base64,${value}`;
 }

@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { Brand } from '../../components/layout';
-import { initialLandingCopy, landingImageSource, type LandingCopy } from '../../data/landing-copy';
-import { LandingPage } from '../landing/LandingPage';
+import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
+import { LandingPage, type LandingSection } from '../landing/LandingPage';
 import { ownerRequest, ownerToken } from './OwnerAccess';
-import { SettingsSection } from './SettingsSection';
 import { convertLandingImage } from './landing-image';
 
 const path = '/api/management/landing-copy';
@@ -13,24 +12,26 @@ const queryKey = ['owner-landing-copy'];
 
 type Copies = { draft: Partial<LandingCopy>; published: Partial<LandingCopy> };
 
-const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][] }[] = [
+type PreviewSection = LandingSection | 'identity' | 'metadata';
+type ImageField = 'logoImage' | 'photoImage';
+
+const sections: {
+  id: PreviewSection;
+  title: string;
+  image?: { field: ImageField; label: string };
+  fields: [keyof LandingCopy, string, boolean?][];
+}[] = [
   {
+    id: 'identity',
     title: 'Identidad pública',
     fields: [
       ['businessName', 'Nombre público del negocio'],
       ['businessTagline', 'Subtítulo del negocio'],
-      ['logoAlt', 'Descripción alternativa del logotipo'],
-      ['photoAlt', 'Descripción alternativa de la foto'],
     ],
   },
   {
-    title: 'Metadatos de búsqueda',
-    fields: [
-      ['metaTitle', 'Título de la página'],
-      ['metaDescription', 'Descripción de la página', true],
-    ],
-  },
-  {
+    id: 'hero',
+    image: { field: 'logoImage', label: 'Sustituir logotipo' },
     title: 'Presentación',
     fields: [
       ['heroEyebrow', 'Frase sobre el titular'],
@@ -41,9 +42,11 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
       ['carePhraseTwo', 'Segunda frase de la franja'],
       ['carePhraseThree', 'Tercera frase de la franja'],
       ['carePhraseFour', 'Cuarta frase de la franja'],
+      ['logoAlt', 'Descripción alternativa del logotipo'],
     ],
   },
   {
+    id: 'services',
     title: 'Servicios',
     fields: [
       ['servicesEyebrow', 'Frase sobre los servicios'],
@@ -54,14 +57,18 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
     ],
   },
   {
+    id: 'philosophy',
+    image: { field: 'photoImage', label: 'Sustituir foto de filosofía' },
     title: 'Filosofía',
     fields: [
       ['philosophyTitle', 'Titular de filosofía'],
       ['philosophyBody', 'Texto de filosofía', true],
-      ['philosophySignatureNote', 'Texto bajo la firma'],
+      ['philosophySignatureNote', 'Frase final'],
+      ['photoAlt', 'Descripción alternativa de la foto'],
     ],
   },
   {
+    id: 'contact',
     title: 'Contacto',
     fields: [
       ['contactEyebrow', 'Frase sobre el contacto'],
@@ -69,32 +76,74 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
       ['contactEmphasis', 'Parte destacada del titular de contacto'],
     ],
   },
+  {
+    id: 'metadata',
+    title: 'Metadatos de búsqueda',
+    fields: [
+      ['metaTitle', 'Título de la página'],
+      ['metaDescription', 'Descripción de la página', true],
+    ],
+  },
 ];
 
-/** Aísla la edición y la vista previa de la portada publicada. */
-export function LandingCopyForm() {
-  const [editing, setEditing] = useState(false);
+function useImagePreview(file: File | undefined) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const next = file ? URL.createObjectURL(file) : undefined;
+    setUrl(next);
+    return () => {
+      if (next) URL.revokeObjectURL(next);
+    };
+  }, [file]);
+  return url;
+}
+
+function SectionPreview({
+  section,
+  copy,
+  files,
+}: {
+  section: PreviewSection;
+  copy: LandingCopy;
+  files: Partial<Record<ImageField, File>>;
+}) {
+  const logo = useImagePreview(files.logoImage);
+  const photo = useImagePreview(files.photoImage);
+  const preview = {
+    ...copy,
+    logoImage: logo ?? copy.logoImage,
+    photoImage: photo ?? copy.photoImage,
+  };
+  if (section === 'metadata') {
+    return (
+      <div className="landing-editor-search-preview">
+        <strong>{preview.metaTitle}</strong>
+        <p>{preview.metaDescription}</p>
+      </div>
+    );
+  }
   return (
-    <SettingsSection title="Textos de portada" initiallyOpen>
-      {editing ? (
-        <LandingCopyEditor />
+    <div inert>
+      {section === 'identity' ? (
+        <Brand previewCopy={preview} />
       ) : (
-        <Button type="button" onClick={() => setEditing(true)}>
-          Editar textos de portada
-        </Button>
+        <LandingPage previewCopy={preview} previewSection={section} />
       )}
-    </SettingsSection>
+    </div>
   );
 }
 
-function LandingCopyEditor() {
+export function LandingCopyForm() {
   const client = useQueryClient();
   const copies = useQuery({
     queryKey,
+    refetchOnWindowFocus: false,
     queryFn: async ({ signal }): Promise<Copies> => (await ownerRequest(path, { signal })).json(),
   });
-  const [dirty, setDirty] = useState(false);
-  const [preview, setPreview] = useState<LandingCopy>();
+  const [edits, setEdits] = useState<Partial<LandingCopy>>({});
+  const [files, setFiles] = useState<Partial<Record<ImageField, File>>>({});
+  const [preview, setPreview] = useState<PreviewSection>();
+  const dirty = Object.keys(edits).length > 0 || Object.values(files).some(Boolean);
   const [message, setMessage] = useState('');
   const [preparing, setPreparing] = useState(false);
   const [imageError, setImageError] = useState('');
@@ -113,6 +162,8 @@ function LandingCopyEditor() {
       });
       if (response.status === 409) {
         await copies.refetch();
+        setEdits({});
+        setFiles({});
         setPreview(undefined);
         throw new Error('El borrador ha cambiado. Revísalo de nuevo.');
       }
@@ -121,7 +172,8 @@ function LandingCopyEditor() {
     },
     onSuccess: async (result, { publish }) => {
       client.setQueryData(queryKey, result);
-      setDirty(false);
+      setEdits({});
+      setFiles({});
       setMessage(publish ? 'Textos publicados en la portada.' : 'Borrador guardado.');
       if (publish) await client.invalidateQueries({ queryKey: ['public-business'] });
     },
@@ -167,111 +219,125 @@ function LandingCopyEditor() {
     return copies.data.draft[field] !== copies.data.published[field];
   });
   const busy = preparing || change.isPending;
+  const previewCopy = { ...draft, ...edits };
   return (
     <div className="form-stack">
-      <p>Guarda tus cambios como borrador y revisa la vista previa antes de publicarlos.</p>
+      <nav className="landing-editor-nav" aria-label="Secciones de la portada">
+        {sections.map(({ id, title }) => (
+          <a key={id} href={`#editar-${id}`}>
+            {title}
+          </a>
+        ))}
+      </nav>
       <form
         className="form-stack"
         key={JSON.stringify(draft)}
-        onChange={() => {
-          setDirty(true);
-          setPreview(undefined);
-          setMessage('');
-        }}
         onSubmit={save}
+        onChange={(event) => {
+          const field = event.target;
+          if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+          setMessage('');
+          if (field instanceof HTMLInputElement && field.type === 'file') {
+            setFiles((previous) => ({ ...previous, [field.name]: field.files?.[0] }));
+          } else {
+            setEdits((previous) => ({ ...previous, [field.name]: field.value }));
+          }
+        }}
       >
-        {sections.map(({ title, fields }) => (
-          <fieldset className="form-stack" key={title} disabled={busy}>
-            <legend>{title}</legend>
-            {fields.map(([field, label, multiline]) => (
-              <Field key={field} label={label} htmlFor={field}>
-                {multiline ? (
-                  <textarea
-                    id={field}
-                    name={field}
-                    rows={field === 'philosophyBody' ? 8 : 3}
-                    maxLength={field === 'metaDescription' ? 300 : 4000}
-                    required
-                    defaultValue={draft[field]}
-                  />
-                ) : (
-                  <input
-                    id={field}
-                    name={field}
-                    maxLength={
-                      field === 'metaTitle'
-                        ? 120
-                        : field === 'logoAlt' || field === 'photoAlt'
-                          ? 300
-                          : 4000
-                    }
-                    required
-                    defaultValue={draft[field]}
-                  />
+        {sections.map(({ id, title, fields, image }) => (
+          <section
+            className="panel landing-editor-section"
+            key={id}
+            id={`editar-${id}`}
+            aria-labelledby={`titulo-editor-${id}`}
+          >
+            <div className="landing-editor-heading">
+              <h2 id={`titulo-editor-${id}`}>{title}</h2>
+              <Button
+                type="button"
+                variant="outline"
+                aria-expanded={preview === id}
+                onClick={() => setPreview(preview === id ? undefined : id)}
+              >
+                {preview === id ? 'Ocultar vista previa' : 'Ver vista previa'}
+              </Button>
+            </div>
+            <div className="landing-editor-block" data-preview={preview === id || undefined}>
+              {preview === id && (
+                <section aria-label={`Vista previa de ${title}`} className="landing-editor-preview">
+                  <SectionPreview section={id} copy={previewCopy} files={files} />
+                </section>
+              )}
+              <fieldset
+                className="form-stack landing-editor-fields"
+                aria-label={title}
+                disabled={busy}
+              >
+                {fields.map(([field, label, multiline]) => (
+                  <Field key={field} label={label} htmlFor={field}>
+                    {multiline ? (
+                      <textarea
+                        id={field}
+                        name={field}
+                        rows={field === 'philosophyBody' ? 8 : 3}
+                        maxLength={field === 'metaDescription' ? 300 : 4000}
+                        required
+                        defaultValue={draft[field]}
+                      />
+                    ) : (
+                      <input
+                        id={field}
+                        name={field}
+                        maxLength={
+                          field === 'metaTitle'
+                            ? 120
+                            : field === 'logoAlt' || field === 'photoAlt'
+                              ? 300
+                              : 4000
+                        }
+                        required
+                        defaultValue={draft[field]}
+                      />
+                    )}
+                  </Field>
+                ))}
+                {image && (
+                  <Field
+                    label={image.label}
+                    htmlFor={image.field}
+                    hint="JPG, PNG o WebP de hasta 12 MB. Al guardar se convierte a WebP."
+                  >
+                    <input
+                      id={image.field}
+                      name={image.field}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                    />
+                  </Field>
                 )}
-              </Field>
-            ))}
-          </fieldset>
+              </fieldset>
+            </div>
+          </section>
         ))}
-        <fieldset className="form-stack" disabled={busy}>
-          <legend>Imágenes de portada</legend>
-          <p>JPG, PNG o WebP de hasta 12 MB. Al guardar se convierten a WebP.</p>
-          <Field label="Sustituir logotipo" htmlFor="logo-image">
-            <input
-              id="logo-image"
-              name="logoImage"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-            />
-          </Field>
-          <Field label="Sustituir foto de filosofía" htmlFor="photo-image">
-            <input
-              id="photo-image"
-              name="photoImage"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-            />
-          </Field>
-        </fieldset>
-        <Button type="submit" disabled={busy || !dirty}>
-          Guardar borrador
-        </Button>
+        <div className="row-actions">
+          <Button type="submit" disabled={busy || !dirty}>
+            Guardar borrador
+          </Button>
+          <Button
+            type="button"
+            disabled={busy || dirty || !hasUnpublishedDraft}
+            onClick={() => {
+              setMessage('');
+              change.mutate({ draft: copies.data.draft, publish: true });
+            }}
+          >
+            Publicar portada
+          </Button>
+        </div>
       </form>
-      <div className="row-actions">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={dirty}
-          onClick={() => setPreview(preview ? undefined : draft)}
-        >
-          {preview ? 'Cerrar vista previa' : 'Vista previa'}
-        </Button>
-        <Button
-          type="button"
-          disabled={busy || dirty || !hasUnpublishedDraft}
-          onClick={() => {
-            setMessage('');
-            change.mutate({ draft: copies.data.draft, publish: true });
-          }}
-        >
-          Publicar portada
-        </Button>
-      </div>
       {change.isError && <Notice error>{change.error.message}</Notice>}
       {imageError && <Notice error>{imageError}</Notice>}
       {message && <Notice>{message}</Notice>}
-      {preview && (
-        <section aria-label="Vista previa de la portada" className="landing-copy-preview">
-          <div inert>
-            <Brand previewCopy={preview} />
-            <LandingPage previewCopy={preview} />
-          </div>
-          <p>
-            <strong>{preview.metaTitle}</strong>
-          </p>
-          <p>{preview.metaDescription}</p>
-        </section>
-      )}
     </div>
   );
 }

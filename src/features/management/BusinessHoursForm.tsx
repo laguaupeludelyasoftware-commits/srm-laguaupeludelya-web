@@ -12,7 +12,7 @@ type EditableInterval = BusinessInterval & { key: string };
 export function BusinessHoursForm() {
   const business = usePublicBusiness();
   return (
-    <SettingsSection title="Horario de atención" initiallyOpen>
+    <SettingsSection title="Horario de atención">
       {business.isPending && <p role="status">Cargando el horario…</p>}
       {business.isError && <Notice error>No se pudo consultar el horario.</Notice>}
       {business.data && <ScheduleEditor initial={business.data.hours ?? []} />}

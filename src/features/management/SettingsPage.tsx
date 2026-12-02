@@ -37,7 +37,8 @@ const settingsSections = {
   },
   landing: {
     title: 'Portada',
-    description: 'Edita y previsualiza los textos e imágenes antes de publicarlos.',
+    description:
+      'Edita cada bloque, revisa su vista previa y guarda un borrador antes de publicar.',
     forms: <LandingCopyForm />,
   },
   password: {

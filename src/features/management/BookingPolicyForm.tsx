@@ -4,14 +4,19 @@ import { useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { appointmentsUrl, ownerRequest } from './ManualBooking';
 
+type BookingPolicy = {
+  cancellationHours: number;
+  startIntervalMinutes?: number;
+  morningLastStart?: string | null;
+  afternoonLastStart?: string | null;
+};
+
 export function BookingPolicyForm() {
   const path = `${appointmentsUrl}/policy`;
   const queryClient = useQueryClient();
   const policy = useQuery({
     queryKey: ['owner-booking-policy'],
-    queryFn: async ({
-      signal,
-    }): Promise<{ cancellationHours: number; startIntervalMinutes?: number }> =>
+    queryFn: async ({ signal }): Promise<BookingPolicy> =>
       (await ownerRequest(path, { signal })).json(),
   });
   const [saving, setSaving] = useState(false);
@@ -23,6 +28,8 @@ export function BookingPolicyForm() {
     const data = new FormData(event.currentTarget);
     const cancellationHours = Number(data.get('hours'));
     const startIntervalMinutes = Number(data.get('startInterval'));
+    const morningLastStart = String(data.get('morningLastStart'));
+    const afternoonLastStart = String(data.get('afternoonLastStart'));
     setError(false);
     setSaved(false);
     setSaving(true);
@@ -30,7 +37,12 @@ export function BookingPolicyForm() {
       await ownerRequest(path, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cancellationHours, startIntervalMinutes }),
+        body: JSON.stringify({
+          cancellationHours,
+          startIntervalMinutes,
+          morningLastStart,
+          afternoonLastStart,
+        }),
       });
       await Promise.all([
         policy.refetch(),
@@ -83,6 +95,41 @@ export function BookingPolicyForm() {
               Se cuenta desde la apertura de cada tramo. Las citas guardadas mantienen su hora.
             </small>
           </Field>
+          <fieldset className="form-stack">
+            <legend>Hora de la última cita</legend>
+            <p>
+              Limita la hora de inicio en cada tramo. La cita debe terminar dentro del horario de
+              apertura. Deja un campo vacío para quitar su límite.
+            </p>
+            <Field
+              label="Última cita de la mañana"
+              htmlFor="morning-last-start"
+              hint="Para citas que empiezan antes de las 15:00."
+            >
+              <input
+                id="morning-last-start"
+                name="morningLastStart"
+                type="time"
+                max="14:59"
+                key={policy.data.morningLastStart}
+                defaultValue={policy.data.morningLastStart ?? ''}
+              />
+            </Field>
+            <Field
+              label="Última cita de la tarde"
+              htmlFor="afternoon-last-start"
+              hint="Para citas que empiezan a partir de las 15:00."
+            >
+              <input
+                id="afternoon-last-start"
+                name="afternoonLastStart"
+                type="time"
+                min="15:00"
+                key={policy.data.afternoonLastStart}
+                defaultValue={policy.data.afternoonLastStart ?? ''}
+              />
+            </Field>
+          </fieldset>
           <Button type="submit" disabled={saving}>
             Guardar política de reservas
           </Button>

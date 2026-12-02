@@ -73,7 +73,6 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await expect(
     page.getByRole('heading', { name: 'Recordatorios automáticos por WhatsApp' }),
   ).toBeVisible();
-  await page.getByRole('heading', { name: 'Contacto de la web' }).click();
   await page.getByLabel('Teléfono').fill('600555444');
   await page.getByLabel('Número de WhatsApp').fill('600555445');
   await page.getByLabel('Ubicación en el mapa').fill('Entrada por la plaza');
@@ -123,7 +122,6 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     .getByRole('link', { name: 'Portada' })
     .click();
   await expect(page).toHaveURL(/\/gestion\/portada$/);
-  await page.getByRole('button', { name: 'Editar textos de portada' }).click();
   await page.getByLabel('Titular principal').fill('Cuidado a su ritmo');
   await page.getByLabel('Nombre público del negocio').fill('La Pelu de Lya');
   await page.getByLabel('Primera frase de la franja').fill('Cada visita a su ritmo');
@@ -135,20 +133,28 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
   await page
     .getByLabel('Sustituir foto de filosofía')
     .setInputFiles('public/imagen-landing-page.webp');
+  const hero = page.getByRole('region', { name: 'Presentación', exact: true });
+  await hero.getByRole('button', { name: 'Ver vista previa' }).click();
+  const preview = hero.getByRole('region', { name: 'Vista previa de Presentación' });
+  await expect(preview.getByText('Cuidado a su ritmo', { exact: false })).toBeVisible();
+  await expect(preview.locator('img[alt="Nuevo logotipo de Lya"]')).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await expect(preview.locator('#filosofia')).toHaveCount(0);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
-  await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
-  const preview = page.getByRole('region', { name: 'Vista previa de la portada' });
-  await expect(preview.getByText('Cuidado a su ritmo', { exact: false })).toBeVisible();
-  await expect(preview.locator('.brand')).toHaveAttribute('aria-label', 'La Pelu de Lya, inicio');
   await expect(preview.locator('img[alt="Nuevo logotipo de Lya"]')).toHaveAttribute(
     'src',
     /^data:image\/webp;base64,UklGR/,
   );
-  await expect(preview.locator('img[alt="Nueva foto de la peluquería"]')).toHaveAttribute(
+  const philosophy = page.getByRole('region', { name: 'Filosofía', exact: true });
+  await philosophy.getByRole('button', { name: 'Ver vista previa' }).click();
+  await expect(philosophy.locator('img[alt="Nueva foto de la peluquería"]')).toHaveAttribute(
     'src',
     /^data:image\/webp;base64,UklGR/,
   );
+  await expect(preview).toHaveCount(0);
   expect(published).toEqual({});
   await page.getByRole('button', { name: 'Publicar portada' }).click();
   await expect(page.getByText('Textos publicados en la portada.')).toBeVisible();

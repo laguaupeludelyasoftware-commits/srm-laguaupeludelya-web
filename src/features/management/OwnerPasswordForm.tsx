@@ -66,7 +66,7 @@ export function OwnerPasswordForm() {
   }
 
   return (
-    <SettingsSection title="Cambiar contraseña" initiallyOpen>
+    <SettingsSection title="Cambiar contraseña">
       <form className="form-stack" onSubmit={save}>
         <Field label="Contraseña actual" htmlFor="owner-current-password">
           <input
