@@ -13,23 +13,46 @@ import { ReminderSettings } from './ReminderSettings';
 import { ScheduleExceptionsForm } from './ScheduleExceptionsForm';
 import { LandingCopyForm } from './LandingCopyForm';
 
-export function SettingsPage() {
-  return (
-    <>
-      <PageHeading
-        eyebrow="GESTIÓN"
-        title="Horarios y reservas"
-        description="Configura la atención, las reservas y los datos de tu negocio."
-      />
-      <div className="management-stack">
+const settingsSections = {
+  schedule: {
+    title: 'Horarios y reservas',
+    description: 'Define el horario de atención, las excepciones y la política de reservas.',
+    forms: (
+      <>
         <BusinessHoursForm />
         <ScheduleExceptionsForm />
         <BookingPolicyForm />
-        <ReminderSettings />
+      </>
+    ),
+  },
+  contact: {
+    title: 'Contacto y WhatsApp',
+    description: 'Actualiza los datos de contacto de la web y los recordatorios de citas.',
+    forms: (
+      <>
         <BusinessContactForm />
-        <LandingCopyForm />
-        <OwnerPasswordForm />
-      </div>
+        <ReminderSettings />
+      </>
+    ),
+  },
+  landing: {
+    title: 'Portada',
+    description: 'Edita y previsualiza los textos e imágenes antes de publicarlos.',
+    forms: <LandingCopyForm />,
+  },
+  password: {
+    title: 'Contraseña',
+    description: 'Cambia la contraseña de acceso al panel de gestión.',
+    forms: <OwnerPasswordForm />,
+  },
+};
+
+export function SettingsPage({ section }: { section: keyof typeof settingsSections }) {
+  const { title, description, forms } = settingsSections[section];
+  return (
+    <>
+      <PageHeading eyebrow="GESTIÓN" title={title} description={description} />
+      <div className="management-stack">{forms}</div>
     </>
   );
 }

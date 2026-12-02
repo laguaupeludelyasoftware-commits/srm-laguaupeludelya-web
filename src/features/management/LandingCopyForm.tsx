@@ -75,7 +75,7 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
 export function LandingCopyForm() {
   const [editing, setEditing] = useState(false);
   return (
-    <SettingsSection title="Textos de portada">
+    <SettingsSection title="Textos de portada" initiallyOpen>
       {editing ? (
         <LandingCopyEditor />
       ) : (

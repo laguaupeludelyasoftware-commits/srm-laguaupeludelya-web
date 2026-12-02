@@ -112,7 +112,10 @@ export function App() {
                   <Route path="demo/mi-espacio" element={<CustomerPage />} />
                   <Route path="demo/configuracion" element={<DemoSettingsPage />} />
                   <Route path="servicios" element={<CatalogPage />} />
-                  <Route path="configuracion" element={<SettingsPage />} />
+                  <Route path="configuracion" element={<SettingsPage section="schedule" />} />
+                  <Route path="contacto" element={<SettingsPage section="contact" />} />
+                  <Route path="portada" element={<SettingsPage section="landing" />} />
+                  <Route path="contrasena" element={<SettingsPage section="password" />} />
                 </Route>
               </Routes>
             </Suspense>

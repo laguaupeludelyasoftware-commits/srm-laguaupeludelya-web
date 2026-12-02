@@ -22,7 +22,7 @@ test('mantiene visible la navegación mientras vuelve a comprobar la sesión', a
         (element) => element.scrollWidth <= element.clientWidth,
       );
       expect(fits).toBe(true);
-      await expect(navigation.getByRole('link')).toHaveCount(4);
+      await expect(navigation.getByRole('link')).toHaveCount(7);
     }
     holdCheck = true;
     const check = page.waitForRequest('**/api/management/session', { timeout: 10000 });
@@ -64,6 +64,15 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await page.getByLabel('Contraseña').fill('test-password');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/gestion\/configuracion$/);
+  await expect(page.getByRole('heading', { name: 'Contacto de la web' })).toHaveCount(0);
+  const contactLink = page
+    .getByRole('navigation', { name: 'Gestión' })
+    .getByRole('link', { name: 'Contacto y WhatsApp' });
+  await contactLink.click();
+  await expect(contactLink).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.getByRole('heading', { name: 'Recordatorios automáticos por WhatsApp' }),
+  ).toBeVisible();
   await page.getByRole('heading', { name: 'Contacto de la web' }).click();
   await page.getByLabel('Teléfono').fill('600555444');
   await page.getByLabel('Número de WhatsApp').fill('600555445');
@@ -109,7 +118,11 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     return route.fulfill({ json: { draft, published } });
   });
   await page.goto('/gestion/configuracion');
-  await page.getByRole('heading', { name: 'Textos de portada' }).click();
+  await page
+    .getByRole('navigation', { name: 'Gestión' })
+    .getByRole('link', { name: 'Portada' })
+    .click();
+  await expect(page).toHaveURL(/\/gestion\/portada$/);
   await page.getByRole('button', { name: 'Editar textos de portada' }).click();
   await page.getByLabel('Titular principal').fill('Cuidado a su ritmo');
   await page.getByLabel('Nombre público del negocio').fill('La Pelu de Lya');
@@ -169,7 +182,11 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
     return route.fulfill({ status: 204 });
   });
   await page.goto('/gestion/configuracion');
-  await page.getByRole('heading', { name: 'Cambiar contraseña' }).click();
+  await page
+    .getByRole('navigation', { name: 'Gestión' })
+    .getByRole('link', { name: 'Contraseña' })
+    .click();
+  await expect(page).toHaveURL(/\/gestion\/contrasena$/);
   await page.getByLabel('Contraseña actual').fill('previous-password');
   await page.getByLabel('Nueva contraseña', { exact: true }).fill('replacement-password');
   await page.getByLabel('Repite la nueva contraseña').fill('different-password');

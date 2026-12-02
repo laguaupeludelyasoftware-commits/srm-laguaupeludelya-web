@@ -1835,6 +1835,7 @@ legend {
   position: sticky;
   top: 0;
   height: calc(100dvh - var(--demo-banner-height));
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
 }

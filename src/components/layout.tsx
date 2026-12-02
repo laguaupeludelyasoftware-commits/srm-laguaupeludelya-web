@@ -5,8 +5,11 @@ import {
   CalendarDays,
   ChevronDown,
   House,
+  KeyRound,
+  LayoutTemplate,
   LogOut,
   Menu,
+  MessageCircle,
   PawPrint,
   Scissors,
   Settings2,
@@ -207,6 +210,9 @@ const managementLinks = [
   { to: '/gestion/clientes', label: 'Clientes y mascotas', icon: Users, end: false },
   { to: '/gestion/servicios', label: 'Servicios y tarifas', icon: Scissors, end: false },
   { to: '/gestion/configuracion', label: 'Horarios y reservas', icon: Settings2, end: false },
+  { to: '/gestion/contacto', label: 'Contacto y WhatsApp', icon: MessageCircle, end: false },
+  { to: '/gestion/portada', label: 'Portada', icon: LayoutTemplate, end: false },
+  { to: '/gestion/contrasena', label: 'Contraseña', icon: KeyRound, end: false },
 ];
 
 /** Panel adaptable: navegación lateral en escritorio y horizontal en dispositivos pequeños. */
