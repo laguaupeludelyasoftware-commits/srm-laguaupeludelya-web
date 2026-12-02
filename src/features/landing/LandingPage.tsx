@@ -139,16 +139,6 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
           <div className="logo-arch">
             <img src={landingImageSource(copy.logoImage, '/logo.jpeg')} alt={copy.logoAlt} />
           </div>
-          <span className="art-caption">{copy.heroCaption}</span>
-          <div className="floating-note">
-            <span className="icon-orbit">
-              <PawPrint size={22} />
-            </span>
-            <div>
-              {copy.heroNote}
-              <small>{copy.heroNoteDetail}</small>
-            </div>
-          </div>
           <Leaf className="art-leaf" size={55} strokeWidth={1} />
         </motion.div>
       </section>
@@ -220,7 +210,6 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
       <section id="filosofia" className="philosophy">
         <div className="container philosophy-grid">
           <div className="philosophy-art">
-            <span className="handwritten">{copy.philosophyCaption}</span>
             <img
               className="philosophy-image"
               src={landingImageSource(copy.photoImage, '/imagen-landing-page.webp')}
@@ -229,13 +218,6 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
               height={1254}
               loading="lazy"
             />
-            <span className="round-stamp">
-              {copy.philosophyStampTop}
-              <br />
-              <Heart size={24} />
-              <br />
-              {copy.philosophyStampBottom}
-            </span>
           </div>
           <div>
             <h2>{copy.philosophyTitle}</h2>
@@ -243,7 +225,6 @@ export function LandingPage({ previewCopy }: { previewCopy?: LandingCopy } = {})
               <p key={index}>{paragraph}</p>
             ))}
             <div className="philosophy-sign">
-              <span>{copy.philosophySignature}</span>
               <Heart size={19} strokeWidth={1.2} />
               <small>{copy.philosophySignatureNote}</small>
             </div>

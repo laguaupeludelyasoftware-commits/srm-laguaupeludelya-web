@@ -593,37 +593,6 @@ legend {
   top: 4px;
   font-weight: 400;
 }
-.art-caption {
-  position: absolute;
-  right: 5px;
-  bottom: 8px;
-  font-family: var(--serif);
-  font-size: 1rem;
-  font-style: italic;
-  transform: rotate(-6deg);
-  color: #7c866d;
-}
-.floating-note {
-  position: absolute;
-  left: -20px;
-  bottom: 45px;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 13px 24px 13px 13px;
-  background: #fffdf8;
-  border: 1px solid #e4e3d7;
-  border-radius: 13px;
-  box-shadow: 0 8px 24px #525d3c0a;
-  transform: rotate(-4deg);
-  font-size: 0.84rem;
-}
-.floating-note small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.65rem;
-  margin-top: 3px;
-}
 .art-leaf {
   position: absolute;
   right: -7px;
@@ -838,19 +807,7 @@ legend {
   margin-top: 14px;
 }
 .philosophy-art {
-  position: relative;
   max-width: 450px;
-  padding-block: 48px 36px;
-}
-.handwritten {
-  position: absolute;
-  top: 18px;
-  left: 40px;
-  font-family: var(--serif);
-  font-size: 1rem;
-  font-style: italic;
-  transform: rotate(-9deg);
-  color: #829073;
 }
 .philosophy-image {
   display: block;
@@ -858,43 +815,12 @@ legend {
   height: auto;
   border-radius: 24px;
 }
-.round-stamp {
-  position: absolute;
-  right: -10px;
-  bottom: 10px;
-  border: 1px solid #bac4a8;
-  border-radius: 50%;
-  width: 113px;
-  height: 113px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  font-size: 0.42rem;
-  letter-spacing: 0.15em;
-  line-height: 1.6;
-  transform: rotate(15deg);
-  color: #697a58;
-  background: #eeeee3;
-}
-.round-stamp br {
-  display: none;
-}
-.round-stamp svg {
-  margin: 10px;
-}
 .philosophy-sign {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-top: 25px;
   color: #7b876b;
-}
-.philosophy-sign > span {
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 2.5rem;
-  transform: rotate(-9deg);
 }
 .philosophy-sign small {
   max-width: 140px;
@@ -3009,17 +2935,6 @@ td > small {
   .hero-art {
     min-height: 340px;
   }
-  .floating-note {
-    padding: 10px 14px;
-    left: -15px;
-    bottom: 25px;
-    font-size: 0.75rem;
-  }
-  .art-caption {
-    font-size: 0.8rem;
-    right: 0;
-    bottom: -10px;
-  }
   .philosophy-grid {
     gap: 45px;
   }
@@ -3144,19 +3059,6 @@ td > small {
   .logo-arch {
     padding: 14px;
   }
-  .floating-note {
-    left: -5px;
-    bottom: 10px;
-    font-size: 0.63rem;
-    padding: 9px;
-  }
-  .floating-note .icon-orbit {
-    height: 35px;
-    width: 35px;
-  }
-  .floating-note small {
-    font-size: 0.53rem;
-  }
   .art-sparkle-one {
     font-size: 42px;
   }
@@ -3164,10 +3066,6 @@ td > small {
     width: 35px;
     right: -5px;
     bottom: 45px;
-  }
-  .art-caption {
-    bottom: -25px;
-    font-size: 0.7rem;
   }
   .care-ribbon {
     --ribbon-gap: 18px;
@@ -3217,21 +3115,6 @@ td > small {
   }
   .philosophy-grid p {
     font-size: 0.78rem;
-  }
-  .handwritten {
-    font-size: 0.7rem;
-    left: 15px;
-    top: 5px;
-  }
-  .round-stamp {
-    width: 85px;
-    height: 85px;
-    right: 0;
-    font-size: 0.35rem;
-  }
-  .round-stamp svg {
-    width: 17px;
-    margin: 4px;
   }
   .contact-section {
     margin-bottom: 50px;
@@ -3430,21 +3313,6 @@ td > small {
   .logo-arch {
     padding: 18px;
   }
-  .floating-note {
-    left: -12px;
-    bottom: 25px;
-    font-size: 0.74rem;
-    padding: 11px;
-    gap: 10px;
-  }
-  .floating-note small {
-    font-size: 0.59rem;
-  }
-  .art-caption {
-    bottom: -15px;
-    right: -3px;
-    font-size: 0.8rem;
-  }
   .art-sparkle-one {
     right: -4px;
     top: -5px;
@@ -3534,21 +3402,11 @@ td > small {
     max-width: 320px;
     margin: auto;
   }
-  .handwritten {
-    top: 15px;
-    font-size: 0.9rem;
-  }
   .philosophy-grid h2 {
     margin-top: 15px;
   }
   .philosophy-grid p {
     font-size: 0.83rem;
-  }
-  .round-stamp {
-    width: 96px;
-    height: 96px;
-    right: -5px;
-    font-size: 0.4rem;
   }
   .philosophy-sign small {
     max-width: 200px;

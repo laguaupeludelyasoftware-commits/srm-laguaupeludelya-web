@@ -37,9 +37,6 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
       ['heroTitle', 'Titular principal'],
       ['heroEmphasis', 'Parte destacada del titular'],
       ['heroDescription', 'Texto de presentación', true],
-      ['heroCaption', 'Pie de la imagen principal'],
-      ['heroNote', 'Nota junto a la imagen principal'],
-      ['heroNoteDetail', 'Detalle de la nota principal'],
       ['carePhraseOne', 'Primera frase de la franja'],
       ['carePhraseTwo', 'Segunda frase de la franja'],
       ['carePhraseThree', 'Tercera frase de la franja'],
@@ -61,10 +58,6 @@ const sections: { title: string; fields: [keyof LandingCopy, string, boolean?][]
     fields: [
       ['philosophyTitle', 'Titular de filosofía'],
       ['philosophyBody', 'Texto de filosofía', true],
-      ['philosophySignature', 'Firma'],
-      ['philosophyCaption', 'Frase junto a la imagen de filosofía'],
-      ['philosophyStampTop', 'Parte superior del sello de filosofía'],
-      ['philosophyStampBottom', 'Parte inferior del sello de filosofía'],
       ['philosophySignatureNote', 'Texto bajo la firma'],
     ],
   },
@@ -139,7 +132,13 @@ function LandingCopyEditor() {
     setMessage('');
     const form = new FormData(event.currentTarget);
     const draft = Object.fromEntries(
-      Object.keys(initialLandingCopy).map((field) => [field, String(form.get(field)).trim()]),
+      (Object.keys(initialLandingCopy) as (keyof typeof initialLandingCopy)[]).map((field) => [
+        field,
+        form.get(field)?.toString().trim() ??
+          copies.data?.draft[field] ??
+          copies.data?.published[field] ??
+          initialLandingCopy[field],
+      ]),
     ) as LandingCopy;
     setImageError('');
     setPreparing(true);
