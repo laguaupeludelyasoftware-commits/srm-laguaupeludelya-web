@@ -7,12 +7,14 @@ export function CatalogWorkspace({
   title,
   description,
   onBack,
+  backLabel = 'Volver a servicios',
   busy = false,
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   onBack: () => void;
+  backLabel?: string;
   busy?: boolean;
   children: ReactNode;
 }) {
@@ -24,13 +26,13 @@ export function CatalogWorkspace({
   return (
     <div className="catalog-workspace">
       <Button type="button" variant="outline" onClick={onBack} disabled={busy}>
-        <ArrowLeft size={17} aria-hidden="true" /> Volver a servicios
+        <ArrowLeft size={17} aria-hidden="true" /> {backLabel}
       </Button>
       <section className="panel settings-panel" aria-labelledby="catalog-workspace-title">
         <h1 ref={heading} id="catalog-workspace-title" tabIndex={-1}>
           {title}
         </h1>
-        <p className="muted">{description}</p>
+        {description && <p className="muted">{description}</p>}
         {children}
       </section>
     </div>

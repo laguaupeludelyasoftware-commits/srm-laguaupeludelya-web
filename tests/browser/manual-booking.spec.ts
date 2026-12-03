@@ -87,17 +87,26 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await expect(page.getByText(extra.name, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Catálogo de extras' })).toBeVisible();
   const extraAction = await newExtra.boundingBox();
-  const firstRow = await page.locator('.catalog-option-row').first().boundingBox();
+  const extraList = page.getByRole('list', { name: 'Extras del catálogo' });
+  const firstRow = await extraList.getByRole('listitem').first().boundingBox();
   if (!extraAction || !firstRow) throw new Error('Falta la acción o el listado de extras.');
   expect(extraAction.y + extraAction.height).toBeLessThan(firstRow.y);
   for (const [name, status] of [
     [extra.name, 'Publicado'],
     [inactiveExtra.name, 'Sin publicar'],
   ]) {
-    const row = page.locator('.catalog-option-row').filter({ hasText: name });
-    await expect(row.getByRole('button', { name: 'Editar' })).toBeVisible();
+    const row = extraList.getByRole('listitem').filter({ hasText: name });
+    await expect(row.getByRole('button', { name: `Editar ${name}` })).toBeVisible();
     await expect(row.getByText(status, { exact: true })).toBeVisible();
   }
+  const brushCard = extraList.getByRole('listitem').filter({ hasText: extra.name });
+  await expect(brushCard.getByText('Reservas online', { exact: true })).toBeVisible();
+  await expect(brushCard.getByText('Reservas manuales', { exact: true })).toBeVisible();
+  await expect(brushCard.getByText('+15 min', { exact: true })).toBeVisible();
+  await brushCard.getByRole('button', { name: 'Editar Cepillado' }).click();
+  await expect(page.getByLabel('Nombre del extra')).toHaveValue(extra.name);
+  await expect(page.getByLabel('Ofrecer en reservas online')).toBeChecked();
+  await page.getByRole('button', { name: 'Volver a extras', exact: true }).click();
   await page.getByRole('button', { name: 'Volver a servicios' }).click();
 
   await page.getByRole('button', { name: 'Nuevo servicio' }).click();
