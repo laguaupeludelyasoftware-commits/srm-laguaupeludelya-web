@@ -28,7 +28,10 @@ export function ManagementPagination({
 }) {
   if (!totals && page === 0 && !hasNext) return null;
   return (
-    <nav className="choice-row items-center" aria-label={label}>
+    <nav
+      className={totals ? 'management-pagination' : 'choice-row items-center'}
+      aria-label={label}
+    >
       <Button
         type="button"
         variant="outline"

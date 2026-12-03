@@ -239,8 +239,25 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   });
   await page.goto('/gestion/clientes');
   await expect(page.getByRole('link', { name: 'Ver ficha de Ana' })).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) <= 580) {
+    const navigation = page.getByRole('navigation', { name: 'Gestión', exact: true });
+    const layout = await navigation.evaluate((nav) => ({
+      rows: new Set(Array.from(nav.querySelectorAll('a'), (link) => link.offsetTop)).size,
+      scrollable: nav.scrollWidth > nav.clientWidth,
+    }));
+    expect(layout).toEqual({ rows: 1, scrollable: true });
+  }
   const topPagination = page.getByRole('navigation', { name: 'Paginación de clientes superior' });
-  const bottomPagination = page.getByRole('navigation', { name: 'Paginación de clientes inferior' });
+  const bottomPagination = page.getByRole('navigation', {
+    name: 'Paginación de clientes inferior',
+  });
+  for (const pagination of [topPagination, bottomPagination]) {
+    const previous = pagination.getByRole('button', { name: 'Anterior' });
+    const next = pagination.getByRole('button', { name: 'Siguiente' });
+    await expect(previous).toBeVisible();
+    await expect(next).toBeVisible();
+    expect((await previous.boundingBox())?.y).toBe((await next.boundingBox())?.y);
+  }
   await topPagination.getByRole('button', { name: 'Siguiente' }).click();
   await expect(topPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
   await expect(bottomPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
