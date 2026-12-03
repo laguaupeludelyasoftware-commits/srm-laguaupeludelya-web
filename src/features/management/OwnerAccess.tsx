@@ -166,7 +166,7 @@ export function OwnerAccess() {
           />
         </Field>
         {message && <Notice error>{message}</Notice>}
-        <Button type="submit" disabled={pending}>
+        <Button className="mt-4" type="submit" disabled={pending}>
           {pending ? 'Comprobando…' : 'Entrar'}
         </Button>
       </form>
