@@ -210,7 +210,14 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   const ana = { id: 'ana', name: 'Ana', email: null, hasAccount: false };
-  const bea = { id: 'bea', name: 'Bea', email: null, hasAccount: false, phone: '600555222' };
+  const bea = {
+    id: 'bea',
+    name: 'Bea',
+    alias: 'Bea de Luna',
+    email: null,
+    hasAccount: false,
+    phone: '600555222',
+  };
   let archived = false;
   await page.route('**/api/management/clients/page?*', (route) => {
     const params = new URL(route.request().url()).searchParams;
@@ -235,7 +242,7 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
       archived = true;
       return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ json: { name: bea.name, phone: bea.phone, notes: '' } });
+    return route.fulfill({ json: { name: bea.name, alias: bea.alias, phone: bea.phone, notes: '' } });
   });
   await page.goto('/gestion/clientes');
   await expect(page.getByRole('link', { name: 'Ver ficha de Ana' })).toBeVisible();
@@ -261,12 +268,14 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await topPagination.getByRole('button', { name: 'Siguiente' }).click();
   await expect(topPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
   await expect(bottomPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ver ficha de Bea' })).toBeVisible();
-  await page.getByLabel('Buscar por nombre, teléfono o correo').fill('600555222');
+  await expect(page.getByRole('link', { name: 'Ver ficha de Bea de Luna' })).toBeVisible();
+  await page.getByLabel('Buscar por nombre, alias, teléfono o correo').fill('de Luna');
   await expect(topPagination.getByText('Página 1 de 1 · 1 cliente')).toBeVisible();
   await expect(bottomPagination.getByRole('button', { name: 'Anterior' })).toBeDisabled();
   await expect(bottomPagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-  await page.getByRole('link', { name: 'Ver ficha de Bea' }).click();
+  await page.getByRole('link', { name: 'Ver ficha de Bea de Luna' }).click();
+  await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue('Bea');
+  await expect(page.getByLabel('Alias interno')).toHaveValue('Bea de Luna');
   await page.getByRole('button', { name: 'Eliminar cliente' }).click();
   await expect(page.getByText(/Se borrarán definitivamente/)).toBeVisible();
   expect(archived).toBe(false);

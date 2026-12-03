@@ -66,12 +66,13 @@ function ProfileForm<T>({
 
 export function ManagementClientProfile({ path, onSaved }: { path: string; onSaved: () => void }) {
   return (
-    <ProfileForm<{ name: string; phone: string; notes: string }>
+    <ProfileForm<{ name: string; phone: string; notes: string; alias?: string | null }>
       path={path}
       title="Ficha del cliente"
       onSaved={onSaved}
       read={(data) => ({
         name: String(data.get('name')),
+        alias: String(data.get('alias')),
         phone: String(data.get('phone')),
         notes: String(data.get('notes')),
       })}
@@ -85,6 +86,13 @@ export function ManagementClientProfile({ path, onSaved }: { path: string; onSav
               maxLength={100}
               required
             />
+          </Field>
+          <Field
+            label="Alias interno"
+            htmlFor="profile-client-alias"
+            hint="Opcional. Solo se muestra en el panel de gestión."
+          >
+            <input id="profile-client-alias" name="alias" defaultValue={value.alias ?? ''} maxLength={100} />
           </Field>
           <Field label="Teléfono de contacto" htmlFor="profile-client-phone">
             <input

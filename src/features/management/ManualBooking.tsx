@@ -164,7 +164,7 @@ export function ManualBooking({
           <fieldset disabled={saving} className="form-stack">
             {profileMessage && <Notice>{profileMessage}</Notice>}
             <Field
-              label="Buscar cliente por nombre, teléfono o correo"
+              label="Buscar cliente por nombre, alias, teléfono o correo"
               htmlFor="booking-client-search"
             >
               <input
@@ -191,7 +191,7 @@ export function ManualBooking({
                 options={selectableClients.map((client) => ({
                   value: client.id,
                   label: [
-                    client.name,
+                    client.alias || client.name,
                     client.phone || client.email,
                     client.hasAccount === false && 'Sin cuenta web',
                   ]

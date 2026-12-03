@@ -6,6 +6,7 @@ import { ownerRequest } from './OwnerAccess';
 export type BookingClient = {
   id: string;
   name: string;
+  alias?: string | null;
   email: string | null;
   phone?: string;
   hasAccount?: boolean;

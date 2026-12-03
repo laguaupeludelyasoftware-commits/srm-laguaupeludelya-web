@@ -18,6 +18,7 @@ import { PetBookingAuthorization } from './PetBookingAuthorization';
 interface RegisteredClient {
   id: string;
   name: string;
+  alias?: string | null;
   email: string | null;
   emailVerified: boolean;
   phone?: string;
@@ -101,7 +102,7 @@ export function RegisteredClientsPage() {
     <>
       <PageHeading
         eyebrow="CLIENTES Y MASCOTAS"
-        title={selected?.name ?? 'Clientes'}
+        title={selected ? selected.alias || selected.name : 'Clientes'}
         description={
           selected
             ? (selected.email ?? 'Ficha presencial sin cuenta web.')
@@ -155,7 +156,7 @@ export function RegisteredClientsPage() {
               </Link>
               {petId && (
                 <Link className="inline-link" to={`?cliente=${encodeURIComponent(selected.id)}`}>
-                  Volver a la ficha de {selected.name}
+                  Volver a la ficha de {selected.alias || selected.name}
                 </Link>
               )}
             </nav>
@@ -208,6 +209,8 @@ export function RegisteredClientsPage() {
                   path={`/api/management/clients/${encodeURIComponent(selected.id)}`}
                   onSaved={() => {
                     void queryClient.invalidateQueries({ queryKey: clientsKey });
+                    void queryClient.invalidateQueries({ queryKey: ['booking-clients'] });
+                    void queryClient.invalidateQueries({ queryKey: ['owner-agenda'] });
                   }}
                 />
                 <ClientPets key={selected.id} token={token} clientId={selected.id} />
@@ -215,7 +218,7 @@ export function RegisteredClientsPage() {
                   {confirming ? (
                     <>
                       <p>
-                        ¿Eliminar la ficha de {selected.name}? Se borrarán definitivamente sus
+                        ¿Eliminar la ficha de {selected.alias || selected.name}? Se borrarán definitivamente sus
                         datos, sus mascotas y sus citas, incluidas las próximas. De las citas
                         atendidas solo se guardarán la fecha, el servicio y el precio presupuestado,
                         sin vincularlos al cliente.
@@ -254,7 +257,7 @@ export function RegisteredClientsPage() {
         )}
         {!selectedId && (
           <>
-            <Field label="Buscar por nombre, teléfono o correo" htmlFor="registered-client-search">
+            <Field label="Buscar por nombre, alias, teléfono o correo" htmlFor="registered-client-search">
               <input
                 id="registered-client-search"
                 type="search"
@@ -279,7 +282,7 @@ export function RegisteredClientsPage() {
             {clients.data?.items.length === 0 && (
               <EmptyState title={term ? 'No hay coincidencias' : 'No hay fichas en esta página'}>
                 {term
-                  ? 'Prueba con otro nombre, teléfono o correo.'
+                  ? 'Prueba con otro nombre, alias, teléfono o correo.'
                   : 'Las fichas aparecerán aquí cuando el cliente se registre o lo añadas desde Nueva cita.'}
               </EmptyState>
             )}
@@ -288,7 +291,7 @@ export function RegisteredClientsPage() {
                 <article className="panel catalog-card client-directory-card" key={client.id}>
                   <h2 className="client-card-heading">
                     <UserRound aria-hidden="true" />
-                    {client.name}
+                    {client.alias || client.name}
                   </h2>
                   <div className="client-card-contact">
                     {client.email && (
@@ -321,7 +324,7 @@ export function RegisteredClientsPage() {
                   </div>
                   <Button asChild variant="outline">
                     <Link to={`?cliente=${encodeURIComponent(client.id)}`}>
-                      Ver ficha de {client.name}
+                      Ver ficha de {client.alias || client.name}
                     </Link>
                   </Button>
                 </article>
