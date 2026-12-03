@@ -16,7 +16,6 @@ import { LandingCopyForm } from './LandingCopyForm';
 const settingsSections = {
   schedule: {
     title: 'Horarios y reservas',
-    description: 'Define el horario de atención, las excepciones y la política de reservas.',
     forms: (
       <>
         <BusinessHoursForm />
@@ -27,7 +26,6 @@ const settingsSections = {
   },
   contact: {
     title: 'Contacto y WhatsApp',
-    description: 'Actualiza los datos de contacto de la web y los recordatorios de citas.',
     forms: (
       <>
         <BusinessContactForm />
@@ -37,21 +35,19 @@ const settingsSections = {
   },
   landing: {
     title: 'Portada',
-    description: 'Toca los textos o las imágenes marcados con un lápiz para editarlos.',
     forms: <LandingCopyForm />,
   },
   password: {
     title: 'Contraseña',
-    description: 'Actualiza la clave que usas para entrar al panel de gestión.',
     forms: <OwnerPasswordForm />,
   },
 };
 
 export function SettingsPage({ section }: { section: keyof typeof settingsSections }) {
-  const { title, description, forms } = settingsSections[section];
+  const { title, forms } = settingsSections[section];
   return (
     <>
-      <PageHeading eyebrow="GESTIÓN" title={title} description={description} />
+      <PageHeading title={title} />
       <div
         className={
           section === 'schedule' ? 'management-stack schedule-overview' : 'management-stack'
@@ -105,11 +101,7 @@ export function DemoSettingsPage() {
   }
   return (
     <>
-      <PageHeading
-        eyebrow="A TU MANERA"
-        title="Tu ritmo. Tus pequeños detalles."
-        description="Horarios y condiciones claros para ti y para sus personas."
-      />
+      <PageHeading title="Configuración de demostración" />
       {message && <Notice>{message}</Notice>}
       {error && <Notice error>{error}</Notice>}
       <form onSubmit={save} className="settings-grid">

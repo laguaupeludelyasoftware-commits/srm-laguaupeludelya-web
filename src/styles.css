@@ -1433,7 +1433,6 @@ legend {
 }
 .page-heading h1 {
   font-size: 2.35rem;
-  margin-top: 12px;
 }
 .page-heading p {
   font-size: 0.81rem;
@@ -1869,16 +1868,11 @@ legend {
 .sidebar .brand small {
   font-size: 0.38rem;
 }
-.workspace-label {
-  font-size: 0.53rem;
-  letter-spacing: 0.14em;
-  color: #929c80;
-  margin: 44px 12px 18px;
-}
 .sidebar nav {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  margin-top: 28px;
 }
 .sidebar nav a {
   display: flex;
@@ -1966,9 +1960,6 @@ legend {
 }
 .management-main .page-heading h1 {
   font-size: 2.15rem;
-}
-.management-main .page-heading .eyebrow {
-  font-size: 0.58rem;
 }
 .stats-grid {
   display: grid;
@@ -2611,6 +2602,9 @@ td > small {
 .service-catalog-grid {
   grid-auto-rows: 1fr;
   gap: 14px;
+}
+.service-catalog-grid:not(:empty) {
+  margin-block: 18px;
 }
 .service-catalog-grid .catalog-card {
   display: flex;
@@ -3492,7 +3486,6 @@ td > small {
     display: inline;
     margin-left: 4px;
   }
-  .workspace-label,
   .sidebar-bottom {
     display: none;
   }

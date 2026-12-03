@@ -97,19 +97,16 @@ export function RegisteredClientsPage() {
     },
   });
   const selected = summary.data;
-  const selectedLabel = selected ? clientLabel(selected.name, selected.alias) : 'Clientes';
+  const selectedLabel = selected
+    ? clientLabel(selected.name, selected.alias)
+    : 'Clientes y mascotas';
   const listing = selectedId ? summary : clients;
 
   return (
     <>
       <PageHeading
-        eyebrow="CLIENTES Y MASCOTAS"
         title={selectedLabel}
-        description={
-          selected
-            ? (selected.email ?? 'Ficha presencial sin cuenta web.')
-            : 'Consulta las fichas de clientes y sus mascotas.'
-        }
+        detail={selected ? (selected.email ?? 'Ficha presencial sin cuenta web.') : undefined}
         action={
           !selectedId && (
             <Button type="button" onClick={() => setCreating(true)}>
@@ -259,7 +256,10 @@ export function RegisteredClientsPage() {
         )}
         {!selectedId && (
           <>
-            <Field label="Buscar por nombre, alias, teléfono o correo" htmlFor="registered-client-search">
+            <Field
+              label="Buscar por nombre, alias, teléfono o correo"
+              htmlFor="registered-client-search"
+            >
               <input
                 id="registered-client-search"
                 type="search"

@@ -67,9 +67,7 @@ export function ClientsPage() {
   return (
     <>
       <PageHeading
-        eyebrow="MUCHO MÁS QUE UNA FICHA"
-        title="Sus personas y sus patitas."
-        description="Conoce sus detalles y acompaña cada nueva visita."
+        title="Clientes y mascotas"
         action={
           <Button onClick={() => setCreate(true)}>
             <Plus size={17} /> Nuevo cliente

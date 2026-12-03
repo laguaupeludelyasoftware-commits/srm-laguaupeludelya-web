@@ -315,9 +315,7 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
   return (
     <>
       <PageHeading
-        eyebrow="CADA VISITA CUENTA"
-        title="Un buen día empieza aquí."
-        description="Un vistazo a los pequeños que vienen a verte."
+        title="Mi agenda"
         action={
           demo ? (
             <Button asChild>

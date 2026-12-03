@@ -261,7 +261,6 @@ export function ManagementLayout() {
             <Brand />
             <OwnerLogout />
           </div>
-          <div className="workspace-label">TU PEQUEÑO GRAN ESPACIO</div>
           <nav aria-label="Gestión">
             {managementLinks.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end}>
@@ -304,22 +303,19 @@ export function ManagementLayout() {
 
 /** Encabezado consistente del panel con espacio para una acción principal contextual. */
 export function PageHeading({
-  eyebrow,
   title,
-  description,
+  detail,
   action,
 }: {
-  eyebrow: string;
   title: string;
-  description: string;
+  detail?: string;
   action?: React.ReactNode;
 }) {
   return (
     <div className="page-heading">
       <div>
-        <span className="eyebrow">{eyebrow}</span>
         <h1>{title}</h1>
-        <p className="muted">{description}</p>
+        {detail && <p className="muted">{detail}</p>}
       </div>
       {action}
     </div>

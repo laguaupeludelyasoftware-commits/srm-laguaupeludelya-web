@@ -169,10 +169,13 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
     }),
   );
   await page.goto('/gestion/servicios');
+  await expect(page.getByRole('heading', { name: 'Servicios y tarifas', level: 1 })).toBeVisible();
   const cards = page.getByRole('article');
   await expect(cards).toHaveCount(4);
   for (const position of ['superior', 'inferior']) {
-    const pagination = page.getByRole('navigation', { name: `Paginación de servicios ${position}` });
+    const pagination = page.getByRole('navigation', {
+      name: `Paginación de servicios ${position}`,
+    });
     const previous = pagination.getByRole('button', { name: 'Anterior' });
     const next = pagination.getByRole('button', { name: 'Siguiente' });
     await expect(pagination.getByText('Página 1 de 1 · 4 servicios')).toBeVisible();
@@ -180,6 +183,15 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
     await expect(next).toBeDisabled();
     expect((await previous.boundingBox())?.y).toBe((await next.boundingBox())?.y);
   }
+  const topPagination = page.getByRole('navigation', { name: 'Paginación de servicios superior' });
+  const bottomPagination = page.getByRole('navigation', {
+    name: 'Paginación de servicios inferior',
+  });
+  const top = (await topPagination.boundingBox())!;
+  const bottom = (await bottomPagination.boundingBox())!;
+  const grid = (await page.locator('.service-catalog-grid').boundingBox())!;
+  expect(grid.y - (top.y + top.height)).toBeGreaterThanOrEqual(16);
+  expect(bottom.y - (grid.y + grid.height)).toBeGreaterThanOrEqual(16);
   const heights = await cards.evaluateAll((items) =>
     items.map((item) => item.getBoundingClientRect().height),
   );

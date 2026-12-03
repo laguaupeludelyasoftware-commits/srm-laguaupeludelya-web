@@ -459,9 +459,7 @@ export function CatalogPage() {
   return (
     <>
       <PageHeading
-        eyebrow="CADA MANTO, SU CUIDADO"
-        title="Servicios con tu sello."
-        description="Lo que ofreces y cómo lo cuentas, en un mismo lugar."
+        title="Servicios y tarifas"
         action={
           <Button onClick={() => openService('new')}>
             <Plus size={17} /> Nuevo servicio
