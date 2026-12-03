@@ -1,4 +1,5 @@
 import { SettingsSection } from './SettingsSection';
+import { LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { ownerToken } from './OwnerAccess';
@@ -23,7 +24,7 @@ export function OwnerPasswordForm() {
       return;
     }
     if (new TextEncoder().encode(newPassword).length > 72) {
-      setError('La contraseña nueva supera el límite de 72 bytes.');
+      setError('La contraseña nueva es demasiado larga. Prueba con una más corta.');
       return;
     }
 
@@ -66,46 +67,52 @@ export function OwnerPasswordForm() {
   }
 
   return (
-    <SettingsSection title="Cambiar contraseña">
-      <form className="form-stack" onSubmit={save}>
-        <Field label="Contraseña actual" htmlFor="owner-current-password">
-          <input
-            id="owner-current-password"
-            name="currentPassword"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
-        </Field>
-        <Field
-          label="Nueva contraseña"
-          htmlFor="owner-new-password"
-          hint="Usa al menos 12 caracteres."
-        >
-          <input
-            id="owner-new-password"
-            name="newPassword"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            required
-          />
-        </Field>
-        <Field label="Repite la nueva contraseña" htmlFor="owner-confirm-password">
-          <input
-            id="owner-confirm-password"
-            name="confirmation"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            required
-          />
-        </Field>
-        {error && <Notice error>{error}</Notice>}
-        {saved && <Notice>Contraseña actualizada.</Notice>}
-        <Button type="submit" disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar contraseña'}
-        </Button>
+    <SettingsSection title="Acceso al panel" icon={<LockKeyhole size={20} aria-hidden="true" />}>
+      <form className="password-form" onSubmit={save}>
+        <fieldset className="password-fields" disabled={pending} aria-label="Cambiar contraseña">
+          <Field label="Contraseña actual" htmlFor="owner-current-password">
+            <input
+              id="owner-current-password"
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </Field>
+          <div className="password-new-fields">
+            <Field
+              label="Nueva contraseña"
+              htmlFor="owner-new-password"
+              hint="Usa al menos 12 caracteres."
+            >
+              <input
+                id="owner-new-password"
+                name="newPassword"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                required
+              />
+            </Field>
+            <Field label="Repite la nueva contraseña" htmlFor="owner-confirm-password">
+              <input
+                id="owner-confirm-password"
+                name="confirmation"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                required
+              />
+            </Field>
+          </div>
+        </fieldset>
+        <div className="password-actions">
+          {error && <Notice error>{error}</Notice>}
+          {saved && <Notice>Contraseña actualizada.</Notice>}
+          <Button type="submit" disabled={pending}>
+            {pending ? 'Guardando…' : 'Cambiar contraseña'}
+          </Button>
+        </div>
       </form>
     </SettingsSection>
   );

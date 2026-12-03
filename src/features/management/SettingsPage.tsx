@@ -42,7 +42,7 @@ const settingsSections = {
   },
   password: {
     title: 'Contraseña',
-    description: 'Cambia la contraseña de acceso al panel de gestión.',
+    description: 'Actualiza la clave que usas para entrar al panel de gestión.',
     forms: <OwnerPasswordForm />,
   },
 };

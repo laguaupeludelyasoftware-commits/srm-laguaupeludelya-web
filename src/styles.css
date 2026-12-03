@@ -2733,6 +2733,32 @@ td > small {
   color: #536a45;
   border-radius: 10px;
 }
+[data-settings-section='password'] > .settings-section {
+  width: min(100%, 34rem);
+}
+.password-form,
+.password-fields,
+.password-new-fields,
+.password-actions {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.password-new-fields {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.password-actions {
+  margin-top: 4px;
+}
+.password-actions > .button {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .password-actions > .button {
+    justify-self: stretch;
+  }
+}
 .schedule-overview-list {
   display: grid;
 }

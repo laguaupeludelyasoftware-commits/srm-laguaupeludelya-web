@@ -256,14 +256,19 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
   await page.getByLabel('Contraseña actual').fill('previous-password');
   await page.getByLabel('Nueva contraseña', { exact: true }).fill('replacement-password');
   await page.getByLabel('Repite la nueva contraseña').fill('different-password');
-  await page.getByRole('button', { name: 'Guardar contraseña' }).click();
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByText('Las contraseñas nuevas no coinciden.')).toBeVisible();
   expect(submitted).toBe(0);
 
   await page.getByLabel('Repite la nueva contraseña').fill('replacement-password');
-  await page.getByRole('button', { name: 'Guardar contraseña' }).click();
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByText('Contraseña actualizada.')).toBeVisible();
   await expect(page.getByLabel('Contraseña actual')).toBeEmpty();
+  await expect(page.getByLabel('Nueva contraseña', { exact: true })).toBeEmpty();
+  await expect(page.getByLabel('Repite la nueva contraseña')).toBeEmpty();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });
 
 test('pagina, busca y elimina una ficha desde el directorio de clientes', async ({ page }) => {
