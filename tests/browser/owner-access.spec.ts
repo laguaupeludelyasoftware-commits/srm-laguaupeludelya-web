@@ -216,8 +216,14 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
     const params = new URL(route.request().url()).searchParams;
     const q = params.get('q');
     const items = q ? (archived ? [] : [bea]) : params.get('page') === '1' ? [bea] : [ana];
+    const total = q ? items.length : archived ? 1 : 2;
     return route.fulfill({
-      json: { items, hasNext: !q && params.get('page') === '0' && !archived },
+      json: {
+        items,
+        hasNext: !q && params.get('page') === '0' && !archived,
+        totalItems: total,
+        totalPages: total,
+      },
     });
   });
   await page.route('**/api/management/clients/bea/summary', (route) =>
@@ -233,11 +239,16 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   });
   await page.goto('/gestion/clientes');
   await expect(page.getByRole('link', { name: 'Ver ficha de Ana' })).toBeVisible();
-  await page.getByRole('button', { name: 'Siguiente' }).click();
-  await expect(page.getByText('Página 2')).toBeVisible();
+  const topPagination = page.getByRole('navigation', { name: 'Paginación de clientes superior' });
+  const bottomPagination = page.getByRole('navigation', { name: 'Paginación de clientes inferior' });
+  await topPagination.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(topPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
+  await expect(bottomPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver ficha de Bea' })).toBeVisible();
   await page.getByLabel('Buscar por nombre, teléfono o correo').fill('600555222');
-  await expect(page.getByRole('navigation', { name: 'Paginación' })).toHaveCount(0);
+  await expect(topPagination.getByText('Página 1 de 1 · 1 cliente')).toBeVisible();
+  await expect(bottomPagination.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+  await expect(bottomPagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
   await page.getByRole('link', { name: 'Ver ficha de Bea' }).click();
   await page.getByRole('button', { name: 'Eliminar cliente' }).click();
   await expect(page.getByText(/Se borrarán definitivamente/)).toBeVisible();

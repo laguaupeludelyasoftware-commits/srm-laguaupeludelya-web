@@ -17,14 +17,18 @@ export function ManagementPagination({
   page,
   hasNext,
   onChange,
+  totals,
+  label = 'Paginación',
 }: {
   page: number;
   hasNext: boolean;
   onChange: (page: number) => void;
+  totals?: { totalItems: number; totalPages: number };
+  label?: string;
 }) {
-  if (page === 0 && !hasNext) return null;
+  if (!totals && page === 0 && !hasNext) return null;
   return (
-    <nav className="choice-row" aria-label="Paginación">
+    <nav className="choice-row items-center" aria-label={label}>
       <Button
         type="button"
         variant="outline"
@@ -33,7 +37,11 @@ export function ManagementPagination({
       >
         Anterior
       </Button>
-      <span aria-live="polite">Página {page + 1}</span>
+      <span aria-live="polite">
+        {totals && typeof totals.totalPages === 'number'
+          ? `Página ${totals.totalPages === 0 ? 0 : page + 1} de ${totals.totalPages} · ${totals.totalItems} ${totals.totalItems === 1 ? 'cliente' : 'clientes'}`
+          : `Página ${page + 1}`}
+      </span>
       <Button
         type="button"
         variant="outline"

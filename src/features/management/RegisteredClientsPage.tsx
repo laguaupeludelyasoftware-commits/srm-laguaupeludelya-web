@@ -45,7 +45,9 @@ export function RegisteredClientsPage() {
     enabled: !selectedId,
     gcTime: 0,
     retry: false,
-    queryFn: async ({ signal }): Promise<ManagementPage<RegisteredClient>> =>
+    queryFn: async ({
+      signal,
+    }): Promise<ManagementPage<RegisteredClient> & { totalItems: number; totalPages: number }> =>
       (
         await ownerRequest(
           `/api/management/clients/page?${new URLSearchParams({ page: String(page), q: term })}`,
@@ -266,6 +268,15 @@ export function RegisteredClientsPage() {
                 }}
               />
             </Field>
+            {clients.data && (
+              <ManagementPagination
+                label="Paginación de clientes superior"
+                page={page}
+                hasNext={clients.data.hasNext}
+                totals={clients.data}
+                onChange={setPage}
+              />
+            )}
             {clients.data?.items.length === 0 && (
               <EmptyState title={term ? 'No hay coincidencias' : 'No hay fichas en esta página'}>
                 {term
@@ -317,11 +328,15 @@ export function RegisteredClientsPage() {
                 </article>
               ))}
             </div>
-            <ManagementPagination
-              page={page}
-              hasNext={clients.data?.hasNext ?? false}
-              onChange={setPage}
-            />
+            {clients.data && (
+              <ManagementPagination
+                label="Paginación de clientes inferior"
+                page={page}
+                hasNext={clients.data.hasNext}
+                totals={clients.data}
+                onChange={setPage}
+              />
+            )}
           </>
         )}
       </div>
