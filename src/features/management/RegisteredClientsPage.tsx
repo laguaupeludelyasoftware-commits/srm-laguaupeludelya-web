@@ -14,6 +14,7 @@ import {
 } from './ManagementPagination';
 import { ManagementClientProfile, ManagementPetProfile } from './ManagementProfile';
 import { PetBookingAuthorization } from './PetBookingAuthorization';
+import { clientLabel } from './clientLabel';
 
 interface RegisteredClient {
   id: string;
@@ -96,13 +97,14 @@ export function RegisteredClientsPage() {
     },
   });
   const selected = summary.data;
+  const selectedLabel = selected ? clientLabel(selected.name, selected.alias) : 'Clientes';
   const listing = selectedId ? summary : clients;
 
   return (
     <>
       <PageHeading
         eyebrow="CLIENTES Y MASCOTAS"
-        title={selected ? selected.alias || selected.name : 'Clientes'}
+        title={selectedLabel}
         description={
           selected
             ? (selected.email ?? 'Ficha presencial sin cuenta web.')
@@ -156,7 +158,7 @@ export function RegisteredClientsPage() {
               </Link>
               {petId && (
                 <Link className="inline-link" to={`?cliente=${encodeURIComponent(selected.id)}`}>
-                  Volver a la ficha de {selected.alias || selected.name}
+                  Volver a la ficha de {selectedLabel}
                 </Link>
               )}
             </nav>
@@ -218,7 +220,7 @@ export function RegisteredClientsPage() {
                   {confirming ? (
                     <>
                       <p>
-                        ¿Eliminar la ficha de {selected.alias || selected.name}? Se borrarán definitivamente sus
+                        ¿Eliminar la ficha de {selectedLabel}? Se borrarán definitivamente sus
                         datos, sus mascotas y sus citas, incluidas las próximas. De las citas
                         atendidas solo se guardarán la fecha, el servicio y el precio presupuestado,
                         sin vincularlos al cliente.
@@ -291,7 +293,7 @@ export function RegisteredClientsPage() {
                 <article className="panel catalog-card client-directory-card" key={client.id}>
                   <h2 className="client-card-heading">
                     <UserRound aria-hidden="true" />
-                    {client.alias || client.name}
+                    {clientLabel(client.name, client.alias)}
                   </h2>
                   <div className="client-card-contact">
                     {client.email && (
@@ -324,7 +326,7 @@ export function RegisteredClientsPage() {
                   </div>
                   <Button asChild variant="outline">
                     <Link to={`?cliente=${encodeURIComponent(client.id)}`}>
-                      Ver ficha de {client.alias || client.name}
+                      Ver ficha de {clientLabel(client.name, client.alias)}
                     </Link>
                   </Button>
                 </article>

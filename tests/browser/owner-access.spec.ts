@@ -268,12 +268,13 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await topPagination.getByRole('button', { name: 'Siguiente' }).click();
   await expect(topPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
   await expect(bottomPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ver ficha de Bea de Luna' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver ficha de Bea de Luna (Bea)' })).toBeVisible();
   await page.getByLabel('Buscar por nombre, alias, teléfono o correo').fill('de Luna');
   await expect(topPagination.getByText('Página 1 de 1 · 1 cliente')).toBeVisible();
   await expect(bottomPagination.getByRole('button', { name: 'Anterior' })).toBeDisabled();
   await expect(bottomPagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-  await page.getByRole('link', { name: 'Ver ficha de Bea de Luna' }).click();
+  await page.getByRole('link', { name: 'Ver ficha de Bea de Luna (Bea)' }).click();
+  await expect(page.getByRole('heading', { name: 'Bea de Luna (Bea)', exact: true })).toBeVisible();
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue('Bea');
   await expect(page.getByLabel('Alias interno')).toHaveValue('Bea de Luna');
   await page.getByRole('button', { name: 'Eliminar cliente' }).click();

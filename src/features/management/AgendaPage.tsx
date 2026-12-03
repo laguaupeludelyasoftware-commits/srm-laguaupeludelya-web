@@ -21,6 +21,7 @@ import { WhatsAppReminder } from './WhatsAppActions';
 import { RescheduleAppointment } from './RescheduleAppointment';
 import { TreatmentForm, TreatmentSummary, type Treatment } from './TreatmentForm';
 import { appointmentsUrl, ManualBooking, ownerRequest } from './ManualBooking';
+import { clientLabel } from './clientLabel';
 
 type AgendaAppointment = Pick<
   Appointment,
@@ -37,6 +38,7 @@ type StoredAppointment = Omit<AgendaAppointment, 'status'> & {
     | 'REJECTED';
   canRecordAttendance: boolean;
   clientId: string;
+  clientRegisteredName?: string | null;
   petId: string;
   clientPhone?: string;
   extraNames?: string[];
@@ -136,6 +138,14 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
     enabled: !demo,
     queryFn: async ({ signal }): Promise<StoredAppointment[]> =>
       (await ownerRequest(`${appointmentsUrl}?from=${from}&until=${until}`, { signal })).json(),
+    select: (appointments) =>
+      appointments.map((appointment) => ({
+        ...appointment,
+        clientName: clientLabel(
+          appointment.clientRegisteredName ?? appointment.clientName,
+          appointment.clientName,
+        ),
+      })),
   });
   const pendingApproval = useQuery({
     queryKey: ['owner-agenda', 'pending-approval'],

@@ -252,7 +252,7 @@ test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', 
 test('guarda una cita con un hueco de la API y la recupera al recargar', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
-  const client = { id: 'client', name: 'Ana', email: 'ana@example.test' };
+  const client = { id: 'client', name: 'Ana', alias: 'Ana de Milo', email: 'ana@example.test' };
   await page.route('**/api/management/clients/page?*', (route) => {
     const q = new URL(route.request().url()).searchParams.get('q');
     return route.fulfill({ json: { items: q === 'Ana' ? [client] : [], hasNext: !q } });
@@ -368,7 +368,8 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
               price: 32.5,
               serviceName: 'Baño',
               petName: 'Milo',
-              clientName: 'Ana',
+              clientName: 'Ana de Milo',
+              clientRegisteredName: 'Ana',
               clientId: 'client',
               petId: 'pet',
               clientPhone: '600 123 456',
@@ -391,7 +392,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   };
   await page.getByLabel('Buscar cliente por nombre, alias, teléfono o correo').fill('Ana');
   await expect(page.getByText('No hay clientes que coincidan con la búsqueda.')).toHaveCount(0);
-  await choose('Cliente', 'Ana · ana@example.test');
+  await choose('Cliente', 'Ana de Milo (Ana) · ana@example.test');
   await choose('Mascota', 'Milo');
   await choose('Servicio', 'Baño · 45 min');
   await expect(page.getByText('Variante aplicada: Manto corto')).toBeVisible();
@@ -404,10 +405,9 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await page.reload();
   await appointment.click();
   await expect(page.getByRole('dialog').getByText('Extras: Cepillado extra')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('link', { name: 'Ana' })).toHaveAttribute(
-    'href',
-    '/gestion/clientes?cliente=client',
-  );
+  await expect(
+    page.getByRole('dialog').getByRole('link', { name: 'Ana de Milo (Ana)', exact: true }),
+  ).toHaveAttribute('href', '/gestion/clientes?cliente=client');
   await page.getByRole('button', { name: 'Preparar recordatorio' }).click();
   const reminder = await page
     .getByRole('link', { name: 'Revisar y enviar en WhatsApp' })
@@ -443,7 +443,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
     authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)'),
   ).toHaveValue('90');
   await expect(page.getByLabel('Edad aproximada (meses)')).toHaveValue('36');
-  await page.getByRole('link', { name: 'Volver a la ficha de Ana' }).click();
+  await page.getByRole('link', { name: 'Volver a la ficha de Ana de Milo (Ana)' }).click();
   await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(
     'href',
     'https://wa.me/34600123456',

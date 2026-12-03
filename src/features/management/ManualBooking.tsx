@@ -7,6 +7,7 @@ import { ownerRequest, ownerToken } from './OwnerAccess';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { InlineBookingProfile, type BookingClient, type BookingPet } from './InlineBookingProfile';
 import { useManagementSearch, type ManagementPage } from './ManagementPagination';
+import { clientLabel } from './clientLabel';
 
 export const appointmentsUrl = '/api/management/appointments';
 
@@ -191,7 +192,7 @@ export function ManualBooking({
                 options={selectableClients.map((client) => ({
                   value: client.id,
                   label: [
-                    client.alias || client.name,
+                    clientLabel(client.name, client.alias),
                     client.phone || client.email,
                     client.hasAccount === false && 'Sin cuenta web',
                   ]
