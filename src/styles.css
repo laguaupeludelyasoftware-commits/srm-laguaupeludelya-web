@@ -2724,28 +2724,6 @@ td > small {
   gap: 16px;
   min-width: 0;
 }
-.landing-editor-nav {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding: 3px;
-}
-.landing-editor-nav > * {
-  flex: none;
-  white-space: nowrap;
-}
-.landing-editor-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 8px 14px;
-}
-.landing-editor-nav a:hover {
-  background: #e6ebdc;
-}
 .landing-editor-canvas {
   min-width: 0;
   container-type: inline-size;
@@ -2753,9 +2731,6 @@ td > small {
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow-wrap: anywhere;
-}
-.landing-editor-canvas [id^='editar-'] {
-  scroll-margin-top: 160px;
 }
 .landing-editor-brand {
   display: flex;

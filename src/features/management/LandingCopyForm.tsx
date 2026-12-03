@@ -15,79 +15,38 @@ type Copies = { draft: Partial<LandingCopy>; published: Partial<LandingCopy> };
 
 type ImageField = 'logoImage' | 'photoImage';
 
-const sections: {
-  id: 'hero' | 'services' | 'philosophy' | 'contact' | 'identity' | 'metadata';
-  title: string;
-  image?: { field: ImageField; label: string };
-  fields: [keyof LandingCopy, string, boolean?][];
-}[] = [
-  {
-    id: 'identity',
-    title: 'Identidad pública',
-    fields: [
-      ['businessName', 'Nombre público del negocio'],
-      ['businessTagline', 'Subtítulo del negocio'],
-    ],
-  },
-  {
-    id: 'hero',
-    image: { field: 'logoImage', label: 'Sustituir logotipo' },
-    title: 'Presentación',
-    fields: [
-      ['heroEyebrow', 'Frase sobre el titular'],
-      ['heroTitle', 'Titular principal'],
-      ['heroEmphasis', 'Parte destacada del titular'],
-      ['heroDescription', 'Texto de presentación', true],
-      ['carePhraseOne', 'Primera frase de la franja'],
-      ['carePhraseTwo', 'Segunda frase de la franja'],
-      ['carePhraseThree', 'Tercera frase de la franja'],
-      ['carePhraseFour', 'Cuarta frase de la franja'],
-      ['logoAlt', 'Descripción alternativa del logotipo'],
-    ],
-  },
-  {
-    id: 'services',
-    title: 'Servicios',
-    fields: [
-      ['servicesEyebrow', 'Frase sobre los servicios'],
-      ['servicesTitle', 'Titular de servicios'],
-      ['servicesEmphasis', 'Parte destacada del titular de servicios'],
-      ['servicesDescription', 'Introducción a los servicios', true],
-      ['servicesNote', 'Nota al pie de los servicios', true],
-    ],
-  },
-  {
-    id: 'philosophy',
-    image: { field: 'photoImage', label: 'Sustituir foto de filosofía' },
-    title: 'Filosofía',
-    fields: [
-      ['philosophyTitle', 'Titular de filosofía'],
-      ['philosophyBody', 'Texto de filosofía', true],
-      ['philosophySignatureNote', 'Frase final'],
-      ['photoAlt', 'Descripción alternativa de la foto'],
-    ],
-  },
-  {
-    id: 'contact',
-    title: 'Contacto',
-    fields: [
-      ['contactEyebrow', 'Frase sobre el contacto'],
-      ['contactTitle', 'Titular de contacto'],
-      ['contactEmphasis', 'Parte destacada del titular de contacto'],
-    ],
-  },
-  {
-    id: 'metadata',
-    title: 'Metadatos de búsqueda',
-    fields: [
-      ['metaTitle', 'Título de la página'],
-      ['metaDescription', 'Descripción de la página', true],
-    ],
-  },
+const textFields: [keyof LandingCopy, string, boolean?][] = [
+  ['businessName', 'Nombre público del negocio'],
+  ['businessTagline', 'Subtítulo del negocio'],
+  ['heroEyebrow', 'Frase sobre el titular'],
+  ['heroTitle', 'Titular principal'],
+  ['heroEmphasis', 'Parte destacada del titular'],
+  ['heroDescription', 'Texto de presentación', true],
+  ['carePhraseOne', 'Primera frase de la franja'],
+  ['carePhraseTwo', 'Segunda frase de la franja'],
+  ['carePhraseThree', 'Tercera frase de la franja'],
+  ['carePhraseFour', 'Cuarta frase de la franja'],
+  ['logoAlt', 'Descripción alternativa del logotipo'],
+  ['servicesEyebrow', 'Frase sobre los servicios'],
+  ['servicesTitle', 'Titular de servicios'],
+  ['servicesEmphasis', 'Parte destacada del titular de servicios'],
+  ['servicesDescription', 'Introducción a los servicios', true],
+  ['servicesNote', 'Nota al pie de los servicios', true],
+  ['philosophyTitle', 'Titular de filosofía'],
+  ['philosophyBody', 'Texto de filosofía', true],
+  ['philosophySignatureNote', 'Frase final'],
+  ['photoAlt', 'Descripción alternativa de la foto'],
+  ['contactEyebrow', 'Frase sobre el contacto'],
+  ['contactTitle', 'Titular de contacto'],
+  ['contactEmphasis', 'Parte destacada del titular de contacto'],
+  ['metaTitle', 'Título de la página'],
+  ['metaDescription', 'Descripción de la página', true],
 ];
 
-const textFields = sections.flatMap((section) => section.fields);
-const images = sections.flatMap((section) => (section.image ? [section.image] : []));
+const images: { field: ImageField; label: string }[] = [
+  { field: 'logoImage', label: 'Sustituir logotipo' },
+  { field: 'photoImage', label: 'Sustituir foto de filosofía' },
+];
 
 function useImagePreview(file: File | undefined) {
   const [url, setUrl] = useState<string>();
@@ -247,30 +206,8 @@ export function LandingCopyForm() {
 
   return (
     <div className="landing-editor">
-      <nav className="landing-editor-nav" aria-label="Secciones de la portada">
-        {sections.map(({ id, title: sectionTitle }) =>
-          id === 'metadata' ? (
-            <Button
-              key={id}
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={(event) => {
-                activeTrigger.current = event.currentTarget;
-                setSelection(id);
-              }}
-            >
-              {sectionTitle}
-            </Button>
-          ) : (
-            <a key={id} href={`#editar-${id}`}>
-              {sectionTitle}
-            </a>
-          ),
-        )}
-      </nav>
       <section className="landing-editor-canvas" aria-label="Vista previa de la portada">
-        <div className="landing-editor-brand" id="editar-identity">
+        <div className="landing-editor-brand">
           <Brand previewCopy={visualCopy} renderEditable={renderEditable} />
           <PublicNavigation preview />
           <span className="icon-button landing-editor-menu" aria-hidden="true">
@@ -280,6 +217,19 @@ export function LandingCopyForm() {
         <LandingPage previewCopy={visualCopy} renderEditable={renderEditable} />
         <PublicFooter previewCopy={visualCopy} />
       </section>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={(event) => {
+            activeTrigger.current = event.currentTarget;
+            setSelection('metadata');
+          }}
+        >
+          <Pencil size={16} aria-hidden="true" /> Editar metadatos de búsqueda
+        </Button>
+      </div>
       <div
         className="landing-editor-actions"
         data-sticky={dirty || hasUnpublishedDraft || undefined}

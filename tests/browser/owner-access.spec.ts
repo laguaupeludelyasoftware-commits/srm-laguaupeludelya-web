@@ -126,6 +126,7 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     .click();
   await expect(page).toHaveURL(/\/gestion\/portada$/);
   const preview = page.getByRole('region', { name: 'Vista previa de la portada' });
+  await expect(page.getByRole('navigation', { name: 'Secciones de la portada' })).toHaveCount(0);
   await expect(preview.getByText('Baño y secado')).toBeVisible();
   const previewBooking = preview.locator('a[aria-label="Reservar Baño"]');
   await expect(previewBooking).toBeVisible();
@@ -151,19 +152,14 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     await editor.getByLabel(label, { exact: true }).fill(value);
     await apply();
   }
-  await page.getByRole('button', { name: 'Metadatos de búsqueda' }).click();
+  await page.getByRole('button', { name: 'Editar metadatos de búsqueda' }).click();
   await editor.getByLabel('Título de la página', { exact: true }).fill('Peluquería de Lya');
   await editor.getByLabel('Descripción de la página').fill('Cuidado en cada visita.');
   await apply();
-  await preview.locator('#editar-hero').getByRole('button', { name: 'Sustituir logotipo' }).click();
+  await preview.locator('.hero').getByRole('button', { name: 'Sustituir logotipo' }).click();
   await editor.getByLabel('Descripción alternativa del logotipo').fill('Nuevo logotipo de Lya');
   await editor.getByLabel('Sustituir logotipo').setInputFiles('public/logo.jpeg');
   await apply();
-  await page
-    .getByRole('navigation', { name: 'Secciones de la portada' })
-    .getByRole('link', { name: 'Filosofía' })
-    .click();
-  await expect(page).toHaveURL(/#editar-philosophy$/);
   await preview.getByRole('button', { name: 'Sustituir foto de filosofía' }).click();
   await editor.getByLabel('Descripción alternativa de la foto').fill('Nueva foto de la peluquería');
   await editor
@@ -175,7 +171,7 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     'src',
     /^blob:/,
   );
-  await expect(preview.locator('#editar-philosophy')).toBeVisible();
+  await expect(preview.locator('#filosofia')).toBeVisible();
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await expect(preview.locator('img[alt="Nuevo logotipo de Lya"]')).toHaveAttribute(

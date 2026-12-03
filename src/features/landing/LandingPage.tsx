@@ -118,7 +118,7 @@ export function LandingPage({
 
   return (
     <>
-      <section id={editing ? 'editar-hero' : undefined} className="hero container">
+      <section className="hero container">
         <motion.div
           className="hero-copy"
           initial={previewCopy ? false : { opacity: 0, y: 14 }}
@@ -173,7 +173,7 @@ export function LandingPage({
           ))}
         </div>
       </div>
-      <section id={editing ? 'editar-services' : 'servicios'} className="section container">
+      <section id="servicios" className="section container">
         <div className="section-heading">
           <div>
             <span className="eyebrow">{editable('servicesEyebrow', copy.servicesEyebrow)}</span>
@@ -229,7 +229,7 @@ export function LandingPage({
         )}
         <p className="section-footnote">{editable('servicesNote', copy.servicesNote)}</p>
       </section>
-      <section id={editing ? 'editar-philosophy' : 'filosofia'} className="philosophy">
+      <section id="filosofia" className="philosophy">
         <div className="container philosophy-grid">
           <div className="philosophy-art">
             {editable(
@@ -261,7 +261,7 @@ export function LandingPage({
           </div>
         </div>
       </section>
-      <section id={editing ? 'editar-contact' : 'contacto'} className="contact-section container">
+      <section id="contacto" className="contact-section container">
         <div className="section-heading">
           <div>
             <span className="eyebrow">{editable('contactEyebrow', copy.contactEyebrow)}</span>
