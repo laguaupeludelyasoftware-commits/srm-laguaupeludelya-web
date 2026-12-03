@@ -56,6 +56,7 @@ export function SettingsPage({ section }: { section: keyof typeof settingsSectio
         className={
           section === 'schedule' ? 'management-stack schedule-overview' : 'management-stack'
         }
+        data-settings-section={section}
       >
         {forms}
       </div>

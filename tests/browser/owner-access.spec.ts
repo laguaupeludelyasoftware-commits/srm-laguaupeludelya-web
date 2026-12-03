@@ -55,6 +55,24 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
     contact = route.request().postDataJSON();
     return route.fulfill({ json: contact });
   });
+  let reminders = { enabled: false, leadHours: 24 };
+  await page.route('**/api/management/whatsapp-reminders', (route) => {
+    if (route.request().method() === 'PUT') reminders = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        ...reminders,
+        providerEnabled: true,
+        attempts: [
+          {
+            appointmentId: 'test',
+            startsAt: '2026-12-01T10:00:00',
+            status: 'ACCEPTED',
+            httpStatus: 200,
+          },
+        ],
+      },
+    });
+  });
 
   await page.goto('/');
   await expect(page.locator('a[href="/gestion"]')).toHaveCount(0);
@@ -73,11 +91,25 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await expect(
     page.getByRole('heading', { name: 'Recordatorios automáticos por WhatsApp' }),
   ).toBeVisible();
+  await expect(page.getByText(contact.address)).toBeVisible();
+  await expect(page.getByText('Desactivados', { exact: true })).toBeVisible();
+  await expect(page.getByText('Aceptado por WhatsApp')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar recordatorios' }).click();
+  await page.getByLabel('Horas de antelación').fill('12');
+  await page.getByLabel('Activar recordatorios automáticos').check();
+  await page.getByRole('button', { name: 'Guardar recordatorios' }).click();
+  await expect(page.getByText('Activos', { exact: true })).toBeVisible();
+  await expect(page.getByText('Antelación configurada: 12 h antes de la cita.')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar contacto' }).click();
   await page.getByLabel('Teléfono').fill('600555444');
   await page.getByLabel('Número de WhatsApp').fill('600555445');
   await page.getByLabel('Ubicación en el mapa').fill('Entrada por la plaza');
   await page.getByRole('button', { name: 'Publicar contacto' }).click();
   await expect(page.getByText('Contacto publicado en la web.')).toBeVisible();
+  await expect(page.getByText('Destino del mapa: Entrada por la plaza')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/acceso-gestion$/);
   await page.goto('/gestion');

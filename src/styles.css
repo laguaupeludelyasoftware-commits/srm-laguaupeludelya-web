@@ -2719,7 +2719,7 @@ td > small {
   margin-bottom: 0;
   flex-wrap: wrap;
 }
-.schedule-overview > .settings-section > h2 {
+.settings-section > h2:has(.settings-section-icon) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2786,6 +2786,68 @@ td > small {
   }
   .schedule-overview > :first-child {
     grid-row: span 2;
+  }
+}
+.contact-preview {
+  display: grid;
+}
+.contact-preview > div {
+  display: grid;
+  gap: 4px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.contact-preview dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #536a45;
+  font-weight: 600;
+}
+.contact-preview dt svg {
+  flex-shrink: 0;
+}
+.contact-preview dd {
+  padding-left: 30px;
+  overflow-wrap: anywhere;
+}
+.reminder-overview {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--cream);
+}
+.reminder-overview[data-active] {
+  color: #4c6341;
+  background: #edf1e7;
+}
+.reminder-history {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.reminder-history h3 {
+  font-weight: 600;
+}
+.reminder-history li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.reminder-history time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1101px) {
+  [data-settings-section='contact'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
   }
 }
 .landing-editor {

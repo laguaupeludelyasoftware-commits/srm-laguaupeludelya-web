@@ -1,7 +1,8 @@
 import { SettingsSection } from './SettingsSection';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { Button, Field, Notice } from '../../components/ui';
+import { useRef, useState, type FormEvent } from 'react';
+import { Globe, MapPin, MessageCircle, Pencil, Phone } from 'lucide-react';
+import { Button, Field, Modal, Notice } from '../../components/ui';
 import { usePublicBusiness } from '../../data/public-business';
 import { ownerToken } from './OwnerAccess';
 
@@ -10,6 +11,8 @@ export function BusinessContactForm() {
   const business = usePublicBusiness();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const contact = business.data?.contact;
@@ -41,6 +44,7 @@ export function BusinessContactForm() {
       }
       if (!response.ok) throw new Error();
       await queryClient.invalidateQueries({ queryKey: ['public-business'] });
+      setEditing(false);
       setMessage('Contacto publicado en la web.');
     } catch {
       setError('No se pudo guardar el contacto. Vuelve a intentarlo.');
@@ -50,56 +54,114 @@ export function BusinessContactForm() {
   }
 
   return (
-    <SettingsSection title="Contacto de la web">
+    <SettingsSection title="Contacto de la web" icon={<Globe size={20} aria-hidden="true" />}>
       {business.isPending && <p role="status">Cargando datos de contacto…</p>}
       {business.isError && <Notice error>No se pudo consultar el contacto.</Notice>}
       {business.isSuccess && (
-        <form className="form-stack" onSubmit={save} key={JSON.stringify(contact)}>
-          <Field label="Teléfono" htmlFor="business-phone">
-            <input
-              id="business-phone"
-              name="phone"
-              type="tel"
-              defaultValue={contact?.phone}
-              maxLength={16}
-              required
-            />
-          </Field>
-          <Field label="Número de WhatsApp" htmlFor="business-whatsapp">
-            <input
-              id="business-whatsapp"
-              name="whatsappPhone"
-              type="tel"
-              defaultValue={contact?.whatsappPhone ?? contact?.phone}
-              maxLength={16}
-              required
-            />
-          </Field>
-          <Field label="Dirección" htmlFor="business-address">
-            <input
-              id="business-address"
-              name="address"
-              defaultValue={contact?.address}
-              maxLength={255}
-              required
-            />
-          </Field>
-          <Field label="Ubicación en el mapa" htmlFor="business-map-location">
-            <input
-              id="business-map-location"
-              name="mapLocation"
-              defaultValue={contact?.mapLocation ?? contact?.address}
-              maxLength={300}
-              required
-            />
-          </Field>
-          {error && <Notice error>{error}</Notice>}
-          {message && <Notice>{message}</Notice>}
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Guardando…' : 'Publicar contacto'}
-          </Button>
-        </form>
+        <>
+          {contact ? (
+            <dl className="contact-preview">
+              <div>
+                <dt>
+                  <Phone aria-hidden="true" size={20} /> Llamar al local
+                </dt>
+                <dd>{contact.phone}</dd>
+              </div>
+              <div>
+                <dt>
+                  <MessageCircle aria-hidden="true" size={20} /> Preguntar por WhatsApp
+                </dt>
+                <dd>{contact.whatsappPhone ?? contact.phone}</dd>
+              </div>
+              <div>
+                <dt>
+                  <MapPin aria-hidden="true" size={20} /> Cómo llegar
+                </dt>
+                <dd>{contact.address}</dd>
+                {contact.mapLocation && contact.mapLocation !== contact.address && (
+                  <dd className="muted">Destino del mapa: {contact.mapLocation}</dd>
+                )}
+              </div>
+            </dl>
+          ) : (
+            <p className="muted">Todavía no hay datos de contacto publicados.</p>
+          )}
+          <div>
+            <Button
+              type="button"
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                setError('');
+                setMessage('');
+                setEditing(true);
+              }}
+            >
+              <Pencil size={16} aria-hidden="true" /> Editar contacto
+            </Button>
+          </div>
+        </>
       )}
+      {message && <Notice>{message}</Notice>}
+      <Modal
+        open={editing}
+        onOpenChange={(open) => {
+          if (!open && !pending) setEditing(false);
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          trigger.current?.focus({ preventScroll: true });
+        }}
+        placement="responsive-editor"
+        title="Editar contacto"
+        description="Estos datos se verán en la web al publicar."
+      >
+        {editing && business.isSuccess && (
+          <form className="form-stack" onSubmit={save} key={JSON.stringify(contact)}>
+            <Field label="Teléfono" htmlFor="business-phone">
+              <input
+                id="business-phone"
+                name="phone"
+                type="tel"
+                defaultValue={contact?.phone}
+                maxLength={16}
+                required
+              />
+            </Field>
+            <Field label="Número de WhatsApp" htmlFor="business-whatsapp">
+              <input
+                id="business-whatsapp"
+                name="whatsappPhone"
+                type="tel"
+                defaultValue={contact?.whatsappPhone ?? contact?.phone}
+                maxLength={16}
+                required
+              />
+            </Field>
+            <Field label="Dirección" htmlFor="business-address">
+              <input
+                id="business-address"
+                name="address"
+                defaultValue={contact?.address}
+                maxLength={255}
+                required
+              />
+            </Field>
+            <Field label="Ubicación en el mapa" htmlFor="business-map-location">
+              <input
+                id="business-map-location"
+                name="mapLocation"
+                defaultValue={contact?.mapLocation ?? contact?.address}
+                maxLength={300}
+                required
+              />
+            </Field>
+            {error && <Notice error>{error}</Notice>}
+            <Button type="submit" disabled={pending}>
+              {pending ? 'Guardando…' : 'Publicar contacto'}
+            </Button>
+          </form>
+        )}
+      </Modal>
     </SettingsSection>
   );
 }
