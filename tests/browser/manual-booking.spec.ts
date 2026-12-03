@@ -112,9 +112,18 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await page.getByRole('button', { name: 'Nuevo servicio' }).click();
   await expect(page.getByRole('heading', { name: 'Nuevo servicio' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  const servicePreview = page.getByRole('complementary', { name: 'Vista previa del servicio' });
+  await expect(servicePreview.getByText('Servicio sin nombre')).toBeVisible();
   await page.getByLabel('Nombre del servicio').fill(service.name);
   await page.getByLabel('Precio base').fill(String(service.price));
   await page.getByLabel('Duración (minutos)').fill(String(service.duration));
+  await expect(servicePreview.getByRole('heading', { name: service.name })).toBeVisible();
+  await expect(servicePreview.getByText(/25.*€/)).toBeVisible();
+  await expect(servicePreview.getByText('45 min')).toBeVisible();
+  await page.getByLabel('Publicar para nuevas reservas').check();
+  await expect(servicePreview.getByText('Visible al guardar')).toBeVisible();
+  await page.getByLabel('Publicar para nuevas reservas').uncheck();
+  await expect(servicePreview.getByText('Sin publicar')).toBeVisible();
   await page.getByLabel('Orden en el catálogo').fill(String(service.displayOrder));
   await page.getByLabel('Cómo se reserva para gatos').selectOption(service.catBookingMode);
   await page.getByLabel('Destacar en portada al publicar').check();

@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock3, Pencil, Plus, Scissors, X } from 'lucide-react';
+import {
+  CalendarDays,
+  Clock3,
+  Globe,
+  Pencil,
+  Plus,
+  Scissors,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { PageHeading } from '../../components/layout';
 import { SelectField } from '../../components/SelectField';
 import { Button, Field, Notice } from '../../components/ui';
@@ -64,6 +74,13 @@ export function CatalogPage() {
   const [saving, setSaving] = useState(false);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const [removalError, setRemovalError] = useState('');
+  const [preview, setPreview] = useState<{
+    name: string;
+    price: string;
+    duration: string;
+    species: string[];
+    active: boolean;
+  }>();
   const current = editing && editing !== 'new' ? editing : null;
   const extras = useCatalogExtras(!!editing);
   const catalogExtras = extras.data ?? [];
@@ -79,6 +96,7 @@ export function CatalogPage() {
     setError('');
     setRemovalError('');
     setConfirmingRemoval(false);
+    setPreview(undefined);
     setExtraIds(service === 'new' ? [] : (service.extraIds ?? []));
     setEditing(service);
   }
@@ -188,230 +206,314 @@ export function CatalogPage() {
     return <CatalogVariants service={variantService} onClose={() => setVariantService(null)} />;
   }
   if (editing) {
+    const previewName = preview?.name ?? current?.name;
+    const previewPrice = preview?.price ?? String(current?.price ?? '');
+    const previewDuration = preview?.duration ?? String(current?.duration ?? '');
+    const previewSpecies = preview?.species ?? current?.species ?? ['Perro'];
+    const previewActive = preview?.active ?? current?.active;
     return (
       <CatalogWorkspace
         title={current ? 'Editar servicio' : 'Nuevo servicio'}
-        description="Los servicios publicados aparecen en la web y en el formulario de reserva."
         onBack={() => setEditing(null)}
         busy={saving}
       >
-        <form className="form-stack" onSubmit={save} key={current?.id ?? 'new'}>
-          {error && <Notice error>{error}</Notice>}
-          <Field label="Nombre del servicio" htmlFor="service-name">
-            <input
-              id="service-name"
-              name="name"
-              required
-              defaultValue={current?.name}
-              maxLength={120}
-            />
-          </Field>
-          <Field label="Descripción" htmlFor="service-description">
-            <textarea
-              id="service-description"
-              name="description"
-              defaultValue={current?.description}
-              maxLength={1000}
-            />
-          </Field>
-          <div className="form-grid">
-            <Field label="Precio base (€)" htmlFor="service-price">
-              <input
-                id="service-price"
-                name="price"
-                type="number"
-                min="0"
-                max="99999999.99"
-                step="0.01"
-                required
-                defaultValue={current?.price}
-              />
-            </Field>
-            <Field label="Duración (minutos)" htmlFor="service-duration">
-              <input
-                id="service-duration"
-                name="duration"
-                type="number"
-                min="1"
-                max="2147483647"
-                step="1"
-                required
-                defaultValue={current?.duration}
-              />
-            </Field>
-          </div>
-          <Field
-            label="Minutos adicionales por nudos (0 para desactivar)"
-            htmlFor="service-knot-minutes"
-          >
-            <input
-              id="service-knot-minutes"
-              name="knotMinutes"
-              type="number"
-              min="0"
-              max="2147483647"
-              step="1"
-              required
-              defaultValue={current?.knotMinutes ?? 0}
-            />
-          </Field>
-          <Field label="Cómo se reserva para perros" htmlFor="service-booking-mode">
-            <select
-              id="service-booking-mode"
-              name="bookingMode"
-              defaultValue={current?.bookingMode ?? 'DIRECT'}
-            >
-              <option value="DIRECT">Reserva directa</option>
-              <option value="APPROVAL">Solicitud que debo aprobar</option>
-              <option value="CONTACT">Contacto previo</option>
-            </select>
-          </Field>
-          <Field label="Cómo se reserva para gatos" htmlFor="service-cat-booking-mode">
-            <select
-              id="service-cat-booking-mode"
-              name="catBookingMode"
-              defaultValue={current?.catBookingMode ?? 'CONTACT'}
-            >
-              <option value="DIRECT">Reserva directa</option>
-              <option value="APPROVAL">Solicitud que debo aprobar</option>
-              <option value="CONTACT">Contacto previo</option>
-            </select>
-          </Field>
-          <label className="checkbox-line">
-            <input
-              type="checkbox"
-              name="allowDirectAuthorization"
-              defaultChecked={current?.allowDirectAuthorization}
-            />
-            Permitir autorizaciones por perro en servicios con aprobación (por ejemplo, stripping)
-          </label>
-          <Field
-            label="Servicio habitual de referencia para la iguala"
-            htmlFor="service-maintenance-base"
-          >
-            <select
-              id="service-maintenance-base"
-              key={String(references.isSuccess)}
-              name="maintenanceBaseId"
-              defaultValue={current?.maintenanceBaseId ?? ''}
-            >
-              <option value="">Sin tarifa de mantenimiento</option>
-              {references.data
-                ?.filter((service) => service.id !== current?.id && !service.maintenanceBaseId)
-                .map((service) => (
-                  <option key={service.id} value={service.id}>
-                    {service.name}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          <Field
-            label="Plazo de la iguala (días desde la última visita)"
-            htmlFor="service-maintenance-days"
-          >
-            <input
-              id="service-maintenance-days"
-              name="maintenanceDays"
-              type="number"
-              min="1"
-              step="1"
-              required
-              defaultValue={current?.maintenanceDays ?? 35}
-            />
-          </Field>
-          <fieldset>
-            <legend>Especies atendidas</legend>
-            <div className="choice-row">
-              {(['Perro', 'Gato'] as const).map((sp) => (
-                <label className="checkbox-line" key={sp}>
-                  <input
-                    type="checkbox"
-                    name="species"
-                    value={sp}
-                    defaultChecked={current ? current.species.includes(sp) : sp === 'Perro'}
-                  />
-                  {sp}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>Extras del servicio</legend>
-            {extras.isPending && <p role="status">Cargando extras…</p>}
-            {extras.isError && (
-              <Notice error>
-                No se pudieron consultar los extras.{' '}
-                <Button type="button" variant="outline" onClick={() => void extras.refetch()}>
-                  Reintentar
-                </Button>
-              </Notice>
-            )}
-            {extras.data?.length === 0 && <p>Puedes crear extras desde «Gestionar extras».</p>}
-            {catalogExtras.length > 0 && (
-              <Field label="Añadir extra" htmlFor="service-extra">
-                <SelectField
-                  id="service-extra"
-                  value=""
-                  placeholder={extraOptions.length ? 'Elige un extra' : 'Todos los extras añadidos'}
-                  options={extraOptions}
-                  disabled={saving}
-                  onValueChange={(id) => setExtraIds((ids) => [...ids, id])}
+        <form
+          className="service-editor"
+          onSubmit={save}
+          key={current?.id ?? 'new'}
+          onChange={(event) => {
+            const values = new FormData(event.currentTarget);
+            setPreview({
+              name: String(values.get('name')).trim(),
+              price: String(values.get('price')),
+              duration: String(values.get('duration')),
+              species: values.getAll('species').map(String),
+              active: values.has('active'),
+            });
+          }}
+        >
+          <div className="service-editor-intro">
+            <fieldset className="service-editor-section">
+              <legend>
+                <Scissors size={19} aria-hidden="true" /> Datos del servicio
+              </legend>
+              <Field label="Nombre del servicio" htmlFor="service-name">
+                <input
+                  id="service-name"
+                  name="name"
+                  required
+                  defaultValue={current?.name}
+                  maxLength={120}
                 />
               </Field>
+              <Field label="Descripción" htmlFor="service-description">
+                <textarea
+                  id="service-description"
+                  name="description"
+                  defaultValue={current?.description}
+                  maxLength={1000}
+                />
+              </Field>
+              <div className="service-editor-pair">
+                <Field label="Precio base (€)" htmlFor="service-price">
+                  <input
+                    id="service-price"
+                    name="price"
+                    type="number"
+                    min="0"
+                    max="99999999.99"
+                    step="0.01"
+                    required
+                    defaultValue={current?.price}
+                  />
+                </Field>
+                <Field label="Duración (minutos)" htmlFor="service-duration">
+                  <input
+                    id="service-duration"
+                    name="duration"
+                    type="number"
+                    min="1"
+                    max="2147483647"
+                    step="1"
+                    required
+                    defaultValue={current?.duration}
+                  />
+                </Field>
+              </div>
+              <fieldset>
+                <legend>Especies atendidas</legend>
+                <div className="choice-row">
+                  {(['Perro', 'Gato'] as const).map((sp) => (
+                    <label className="checkbox-line" key={sp}>
+                      <input
+                        type="checkbox"
+                        name="species"
+                        value={sp}
+                        defaultChecked={current ? current.species.includes(sp) : sp === 'Perro'}
+                      />
+                      {sp}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </fieldset>
+            <aside className="service-editor-preview" aria-label="Vista previa del servicio">
+              <div className="service-editor-preview-top">
+                <span className="service-icon">
+                  <Scissors size={22} aria-hidden="true" />
+                </span>
+                <span className={`badge ${previewActive ? 'badge-attended' : 'badge-cancelled'}`}>
+                  {previewActive ? 'Visible al guardar' : 'Sin publicar'}
+                </span>
+              </div>
+              <p className="muted">Vista previa</p>
+              <h2>{previewName || 'Servicio sin nombre'}</h2>
+              {(previewPrice !== '' || previewDuration !== '') && (
+                <div className="service-editor-preview-values">
+                  {previewPrice !== '' && <strong>{euros(Number(previewPrice))}</strong>}
+                  {previewDuration !== '' && (
+                    <span>
+                      <Clock3 size={15} aria-hidden="true" /> {previewDuration} min
+                    </span>
+                  )}
+                </div>
+              )}
+              {previewSpecies.length > 0 && (
+                <div className="species-tags">
+                  {previewSpecies.map((sp) => (
+                    <span className="soft-tag" key={sp}>
+                      {sp}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </aside>
+          </div>
+          <div className="service-editor-options">
+            <fieldset className="service-editor-section">
+              <legend>
+                <CalendarDays size={19} aria-hidden="true" /> Reservas
+              </legend>
+              <Field label="Cómo se reserva para perros" htmlFor="service-booking-mode">
+                <select
+                  id="service-booking-mode"
+                  name="bookingMode"
+                  defaultValue={current?.bookingMode ?? 'DIRECT'}
+                >
+                  <option value="DIRECT">Reserva directa</option>
+                  <option value="APPROVAL">Solicitud que debo aprobar</option>
+                  <option value="CONTACT">Contacto previo</option>
+                </select>
+              </Field>
+              <Field label="Cómo se reserva para gatos" htmlFor="service-cat-booking-mode">
+                <select
+                  id="service-cat-booking-mode"
+                  name="catBookingMode"
+                  defaultValue={current?.catBookingMode ?? 'CONTACT'}
+                >
+                  <option value="DIRECT">Reserva directa</option>
+                  <option value="APPROVAL">Solicitud que debo aprobar</option>
+                  <option value="CONTACT">Contacto previo</option>
+                </select>
+              </Field>
+              <label className="checkbox-line">
+                <input
+                  type="checkbox"
+                  name="allowDirectAuthorization"
+                  defaultChecked={current?.allowDirectAuthorization}
+                />
+                Permitir autorizaciones por perro en servicios con aprobación (por ejemplo,
+                stripping)
+              </label>
+            </fieldset>
+            <fieldset className="service-editor-section">
+              <legend>
+                <Globe size={19} aria-hidden="true" /> Publicación
+              </legend>
+              <label className="checkbox-line">
+                <input type="checkbox" name="active" defaultChecked={current?.active ?? false} />{' '}
+                Publicar para nuevas reservas
+              </label>
+              <Field label="Orden en el catálogo" htmlFor="service-display-order">
+                <input
+                  id="service-display-order"
+                  name="displayOrder"
+                  type="number"
+                  min={1}
+                  max={9999}
+                  defaultValue={current?.displayOrder ?? 9999}
+                  required
+                />
+                <small>
+                  Los números más bajos aparecen primero. En caso de empate, se ordenan por nombre.
+                </small>
+              </Field>
+              <label className="checkbox-line">
+                <input
+                  type="checkbox"
+                  name="featured"
+                  defaultChecked={current?.featured ?? false}
+                />
+                Destacar en portada al publicar
+              </label>
+            </fieldset>
+            <fieldset className="service-editor-section">
+              <legend>
+                <Sparkles size={19} aria-hidden="true" /> Extras del servicio
+              </legend>
+              {extras.isPending && <p role="status">Cargando extras…</p>}
+              {extras.isError && (
+                <Notice error>
+                  No se pudieron consultar los extras.{' '}
+                  <Button type="button" variant="outline" onClick={() => void extras.refetch()}>
+                    Reintentar
+                  </Button>
+                </Notice>
+              )}
+              {extras.data?.length === 0 && <p>Puedes crear extras desde «Gestionar extras».</p>}
+              {catalogExtras.length > 0 && (
+                <Field label="Añadir extra" htmlFor="service-extra">
+                  <SelectField
+                    id="service-extra"
+                    value=""
+                    placeholder={
+                      extraOptions.length ? 'Elige un extra' : 'Todos los extras añadidos'
+                    }
+                    options={extraOptions}
+                    disabled={saving}
+                    onValueChange={(id) => setExtraIds((ids) => [...ids, id])}
+                  />
+                </Field>
+              )}
+              {selectedExtras.length > 0 && (
+                <ul className="catalog-selected-extras" aria-label="Extras añadidos">
+                  {selectedExtras.map((extra) => (
+                    <li className="catalog-option-row" key={extra.id}>
+                      <div>
+                        <strong>{extra.name}</strong>
+                        <p>
+                          {euros(extra.price)} · +{extra.duration} min
+                          {!extra.active && ' · Sin publicar'}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={`Quitar ${extra.name}`}
+                        disabled={saving}
+                        onClick={() => setExtraIds((ids) => ids.filter((id) => id !== extra.id))}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </fieldset>
+            <fieldset className="service-editor-section">
+              <legend>
+                <SlidersHorizontal size={19} aria-hidden="true" /> Nudos e igualas
+              </legend>
+              <Field
+                label="Minutos adicionales por nudos (0 para desactivar)"
+                htmlFor="service-knot-minutes"
+              >
+                <input
+                  id="service-knot-minutes"
+                  name="knotMinutes"
+                  type="number"
+                  min="0"
+                  max="2147483647"
+                  step="1"
+                  required
+                  defaultValue={current?.knotMinutes ?? 0}
+                />
+              </Field>
+              <Field
+                label="Servicio habitual de referencia para la iguala"
+                htmlFor="service-maintenance-base"
+              >
+                <select
+                  id="service-maintenance-base"
+                  key={String(references.isSuccess)}
+                  name="maintenanceBaseId"
+                  defaultValue={current?.maintenanceBaseId ?? ''}
+                >
+                  <option value="">Sin tarifa de mantenimiento</option>
+                  {references.data
+                    ?.filter((service) => service.id !== current?.id && !service.maintenanceBaseId)
+                    .map((service) => (
+                      <option key={service.id} value={service.id}>
+                        {service.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field
+                label="Plazo de la iguala (días desde la última visita)"
+                htmlFor="service-maintenance-days"
+              >
+                <input
+                  id="service-maintenance-days"
+                  name="maintenanceDays"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  defaultValue={current?.maintenanceDays ?? 35}
+                />
+              </Field>
+            </fieldset>
+          </div>
+          <div className="service-editor-actions">
+            {error && <Notice error>{error}</Notice>}
+            {references.isError && (
+              <Notice error>No se pudieron cargar los servicios de referencia.</Notice>
             )}
-            {selectedExtras.length > 0 && (
-              <ul className="catalog-selected-extras" aria-label="Extras añadidos">
-                {selectedExtras.map((extra) => (
-                  <li className="catalog-option-row" key={extra.id}>
-                    <div>
-                      <strong>{extra.name}</strong>
-                      <p>
-                        {euros(extra.price)} · +{extra.duration} min
-                        {!extra.active && ' · Sin publicar'}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-label={`Quitar ${extra.name}`}
-                      disabled={saving}
-                      onClick={() => setExtraIds((ids) => ids.filter((id) => id !== extra.id))}
-                    >
-                      <X size={16} aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </fieldset>
-          <label className="checkbox-line">
-            <input type="checkbox" name="active" defaultChecked={current?.active ?? false} />{' '}
-            Publicar para nuevas reservas
-          </label>
-          <Field label="Orden en el catálogo" htmlFor="service-display-order">
-            <input
-              id="service-display-order"
-              name="displayOrder"
-              type="number"
-              min={1}
-              max={9999}
-              defaultValue={current?.displayOrder ?? 9999}
-              required
-            />
-            <small>
-              Los números más bajos aparecen primero. En caso de empate, se ordenan por nombre.
-            </small>
-          </Field>
-          <label className="checkbox-line">
-            <input type="checkbox" name="featured" defaultChecked={current?.featured ?? false} />
-            Destacar en portada al publicar
-          </label>
-          {references.isError && (
-            <Notice error>No se pudieron cargar los servicios de referencia.</Notice>
-          )}
-          <Button type="submit" disabled={saving || !extras.isSuccess || !references.isSuccess}>
-            {saving ? 'Guardando…' : 'Guardar servicio'}
-          </Button>
+            <Button type="submit" disabled={saving || !extras.isSuccess || !references.isSuccess}>
+              {saving ? 'Guardando…' : 'Guardar servicio'}
+            </Button>
+          </div>
         </form>
         {current && (
           <section className="form-stack">
