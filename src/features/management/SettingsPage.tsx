@@ -52,7 +52,13 @@ export function SettingsPage({ section }: { section: keyof typeof settingsSectio
   return (
     <>
       <PageHeading eyebrow="GESTIÓN" title={title} description={description} />
-      <div className="management-stack">{forms}</div>
+      <div
+        className={
+          section === 'schedule' ? 'management-stack schedule-overview' : 'management-stack'
+        }
+      >
+        {forms}
+      </div>
     </>
   );
 }

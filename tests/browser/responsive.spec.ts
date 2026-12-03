@@ -205,16 +205,19 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   let startIntervalMinutes = 15;
   let morningLastStart = '';
   let afternoonLastStart = '';
-  const hours = [{ day: 1, start: '09:00', end: '13:00' }];
+  const tuesday = { day: 2, start: '10:00', end: '14:00' };
+  let hours = [{ day: 1, start: '09:00', end: '13:00' }, tuesday];
   await page.route('**/api/public/business', (route) =>
     route.fulfill({ json: { contact: null, services: [], hours } }),
   );
   await page.route('**/api/management/hours', (route) => {
     expect(route.request().postDataJSON()).toEqual([
-      ...hours,
+      hours[0],
       { day: 1, start: '16:00', end: '19:00' },
+      tuesday,
     ]);
-    return route.fulfill({ json: route.request().postDataJSON() });
+    hours = route.request().postDataJSON();
+    return route.fulfill({ json: hours });
   });
   await page.route('**/api/management/appointments/policy', (route) => {
     if (route.request().method() === 'PUT') {
@@ -228,24 +231,32 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
     });
   });
   await page.goto('/gestion/configuracion');
-  await expect(page.locator('.business-hours-day')).toHaveCount(7);
-  await expect(page.getByRole('group', { name: 'Domingo' }).getByText('Cerrado')).toBeVisible();
+  const week = page.getByRole('list', { name: 'Horario de la semana' });
+  await expect(week.getByRole('listitem')).toHaveCount(7);
+  await expect(week.getByRole('listitem').filter({ hasText: 'Domingo' })).toContainText('Cerrado');
+  await page.getByRole('button', { name: 'Editar horario de Lunes' }).click();
   await page.getByRole('button', { name: 'Añadir tramo de Lunes' }).click();
   await page.getByLabel('Apertura Lunes, tramo 2').fill('16:00');
   await page.getByLabel('Cierre Lunes, tramo 2').fill('19:00');
   await page.getByRole('button', { name: 'Publicar horario' }).click();
   await expect(page.getByText('Horario actualizado en la web.')).toBeVisible();
+  await expect(week.getByText('16:00–19:00')).toBeVisible();
+  await expect(week.getByText('10:00–14:00')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar reglas de reserva' }).click();
   await page.getByLabel('Plazo de cancelación (horas)').fill('12');
   await page.getByLabel('Intervalo entre horas de inicio (minutos)').fill('20');
   await page.getByLabel('Última cita de la mañana').fill('12:00');
   await page.getByLabel('Última cita de la tarde').fill('18:30');
   await page.getByRole('button', { name: 'Guardar política de reservas' }).click();
   await expect(page.getByText('Política de reservas guardada.')).toBeVisible();
+  await expect(page.getByText('12 h antes')).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Editar reglas de reserva' }).click();
   await expect(page.getByLabel('Plazo de cancelación (horas)')).toHaveValue('12');
   await expect(page.getByLabel('Intervalo entre horas de inicio (minutos)')).toHaveValue('20');
   await expect(page.getByLabel('Última cita de la mañana')).toHaveValue('12:00');
   await expect(page.getByLabel('Última cita de la tarde')).toHaveValue('18:30');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).click();
   if (testInfo.project.name !== 'escritorio') {
     const smallControls = await page.locator('.button, .icon-button').evaluateAll((elements) =>
       elements

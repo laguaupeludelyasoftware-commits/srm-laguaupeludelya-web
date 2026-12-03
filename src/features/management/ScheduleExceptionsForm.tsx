@@ -1,7 +1,8 @@
 import { SettingsSection } from './SettingsSection';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { Button, Field, Notice } from '../../components/ui';
+import { useRef, useState, type FormEvent } from 'react';
+import { CalendarClock, Pencil, Plus } from 'lucide-react';
+import { Button, Field, Modal, Notice } from '../../components/ui';
 import { localDate } from '../../domain/rules';
 import { ownerRequest } from './ManualBooking';
 import { ownerToken } from './OwnerAccess';
@@ -36,6 +37,8 @@ export function ScheduleExceptionsForm() {
     day: '2-digit',
   }).format(new Date());
   const [date, setDate] = useState(today);
+  const [editing, setEditing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const exceptions = useQuery({
     queryKey: listKey,
     queryFn: async ({ signal }): Promise<Day[]> =>
@@ -43,50 +46,97 @@ export function ScheduleExceptionsForm() {
   });
   const schedule = useQuery({
     queryKey: [...listKey, date],
-    enabled: date >= today,
+    enabled: editing && date >= today,
     queryFn: async ({ signal }): Promise<DateSchedule> =>
       (await ownerRequest(`${endpoint}/${encodeURIComponent(date)}`, { signal })).json(),
   });
 
+  function edit(nextDate: string, button: HTMLButtonElement) {
+    trigger.current = button;
+    setDate(nextDate);
+    setEditing(true);
+  }
+
   return (
-    <SettingsSection title="Horarios excepcionales" id="horarios-excepcionales">
-      <p>
-        Modifica el horario de una fecha para bloquear horas, cerrar el día o hacer una apertura
-        especial.
-      </p>
-      <Field label="Fecha de la excepción" htmlFor="exception-date">
-        <input
-          id="exception-date"
-          type="date"
-          min={today}
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-        />
-      </Field>
-      {date >= today && schedule.isPending && <p role="status">Cargando horario de la fecha…</p>}
-      {schedule.isError && <Notice error>No se pudo consultar el horario de esa fecha.</Notice>}
-      {schedule.data && <ExceptionEditor key={date} initial={schedule.data} />}
-      <h3>Próximas excepciones</h3>
+    <SettingsSection
+      title="Próximas excepciones"
+      id="horarios-excepcionales"
+      icon={<CalendarClock size={20} aria-hidden="true" />}
+    >
       {exceptions.isPending && <p role="status">Cargando excepciones…</p>}
       {exceptions.isError && <Notice error>No se pudieron consultar las excepciones.</Notice>}
-      {exceptions.data?.length === 0 && <p>No hay excepciones próximas.</p>}
+      {exceptions.data?.length === 0 && <p className="muted">No hay excepciones próximas.</p>}
       {!!exceptions.data?.length && (
-        <ul className="form-stack">
+        <ul className="schedule-overview-list" aria-label="Excepciones guardadas">
           {exceptions.data.map((day) => (
-            <li key={day.date} className="section-bar">
-              <span>
-                {dateLabel(day.date)} ·{' '}
-                {day.intervals.length
-                  ? day.intervals.map((i) => `${i.start}–${i.end}`).join(' y ')
-                  : 'Cerrado'}
-              </span>
-              <Button type="button" variant="outline" onClick={() => setDate(day.date)}>
-                Editar
+            <li key={day.date} className="schedule-overview-row">
+              <div>
+                <strong>
+                  <time dateTime={day.date}>{dateLabel(day.date)}</time>
+                </strong>
+                {day.intervals.length ? (
+                  <div className="schedule-overview-times">
+                    {day.intervals.map(({ start, end }) => (
+                      <span key={start}>
+                        {start}–{end}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="muted">Cerrado</span>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={`Editar excepción de ${dateLabel(day.date)}`}
+                onClick={(event) => edit(day.date, event.currentTarget)}
+              >
+                <Pencil size={16} aria-hidden="true" /> Editar
               </Button>
             </li>
           ))}
         </ul>
       )}
+      <div>
+        <Button type="button" onClick={(event) => edit(today, event.currentTarget)}>
+          <Plus size={17} aria-hidden="true" /> Añadir excepción
+        </Button>
+      </div>
+      <Modal
+        open={editing}
+        onOpenChange={setEditing}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          trigger.current?.focus({ preventScroll: true });
+        }}
+        placement="responsive-editor"
+        title="Horario de una fecha"
+        description="Ajusta los tramos, bloquea unas horas o cierra todo el día."
+      >
+        {editing && (
+          <div className="form-stack">
+            <Field label="Fecha de la excepción" htmlFor="exception-date">
+              <input
+                id="exception-date"
+                type="date"
+                min={today}
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </Field>
+            {date >= today && schedule.isPending && (
+              <p role="status">Cargando horario de la fecha…</p>
+            )}
+            {schedule.isError && (
+              <Notice error>No se pudo consultar el horario de esa fecha.</Notice>
+            )}
+            {date >= today && schedule.data && (
+              <ExceptionEditor key={date} initial={schedule.data} />
+            )}
+          </div>
+        )}
+      </Modal>
     </SettingsSection>
   );
 }
