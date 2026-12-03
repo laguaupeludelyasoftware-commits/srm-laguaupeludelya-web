@@ -80,6 +80,9 @@ export function BookingPolicyForm() {
               defaultValue={policy.data.cancellationHours}
             />
           </Field>
+          <p>
+            Las reservas online empiezan en punto o y media y pueden terminar justo al cierre.
+          </p>
           <Field label="Intervalo entre horas de inicio (minutos)" htmlFor="start-interval">
             <input
               id="start-interval"
@@ -92,14 +95,14 @@ export function BookingPolicyForm() {
               defaultValue={policy.data.startIntervalMinutes ?? 15}
             />
             <small>
-              Se cuenta desde la apertura de cada tramo. Las citas guardadas mantienen su hora.
+              En las citas gestionadas desde el panel, se cuenta desde la apertura de cada tramo.
             </small>
           </Field>
           <fieldset className="form-stack">
             <legend>Hora de la última cita</legend>
             <p>
-              Limita la hora de inicio en cada tramo. La cita debe terminar dentro del horario de
-              apertura. Deja un campo vacío para quitar su límite.
+              Limita la hora de inicio de las citas gestionadas desde el panel. Deja un campo vacío
+              para quitar su límite.
             </p>
             <Field
               label="Última cita de la mañana"
