@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui';
 
-export type ManagementPage<T> = { items: T[]; hasNext: boolean };
+export type ManagementPage<T> = {
+  items: T[];
+  hasNext: boolean;
+  totalItems: number;
+  totalPages: number;
+};
 
 /** Evita solicitar una página por cada pulsación mientras se escribe. */
 export function useManagementSearch(value: string) {
@@ -18,20 +23,18 @@ export function ManagementPagination({
   hasNext,
   onChange,
   totals,
-  label = 'Paginación',
+  label,
+  itemNames,
 }: {
   page: number;
   hasNext: boolean;
   onChange: (page: number) => void;
-  totals?: { totalItems: number; totalPages: number };
-  label?: string;
+  totals: Pick<ManagementPage<unknown>, 'totalItems' | 'totalPages'>;
+  label: string;
+  itemNames: readonly [singular: string, plural: string];
 }) {
-  if (!totals && page === 0 && !hasNext) return null;
   return (
-    <nav
-      className={totals ? 'management-pagination' : 'choice-row items-center'}
-      aria-label={label}
-    >
+    <nav className="management-pagination" aria-label={label}>
       <Button
         type="button"
         variant="outline"
@@ -41,8 +44,8 @@ export function ManagementPagination({
         Anterior
       </Button>
       <span aria-live="polite">
-        {totals && typeof totals.totalPages === 'number'
-          ? `Página ${totals.totalPages === 0 ? 0 : page + 1} de ${totals.totalPages} · ${totals.totalItems} ${totals.totalItems === 1 ? 'cliente' : 'clientes'}`
+        {typeof totals.totalPages === 'number'
+          ? `Página ${totals.totalPages === 0 ? 0 : page + 1} de ${totals.totalPages} · ${totals.totalItems} ${itemNames[totals.totalItems === 1 ? 0 : 1]}`
           : `Página ${page + 1}`}
       </span>
       <Button

@@ -45,9 +45,7 @@ export function RegisteredClientsPage() {
     enabled: !selectedId,
     gcTime: 0,
     retry: false,
-    queryFn: async ({
-      signal,
-    }): Promise<ManagementPage<RegisteredClient> & { totalItems: number; totalPages: number }> =>
+    queryFn: async ({ signal }): Promise<ManagementPage<RegisteredClient>> =>
       (
         await ownerRequest(
           `/api/management/clients/page?${new URLSearchParams({ page: String(page), q: term })}`,
@@ -271,6 +269,7 @@ export function RegisteredClientsPage() {
             {clients.data && (
               <ManagementPagination
                 label="Paginación de clientes superior"
+                itemNames={['cliente', 'clientes']}
                 page={page}
                 hasNext={clients.data.hasNext}
                 totals={clients.data}
@@ -331,6 +330,7 @@ export function RegisteredClientsPage() {
             {clients.data && (
               <ManagementPagination
                 label="Paginación de clientes inferior"
+                itemNames={['cliente', 'clientes']}
                 page={page}
                 hasNext={clients.data.hasNext}
                 totals={clients.data}

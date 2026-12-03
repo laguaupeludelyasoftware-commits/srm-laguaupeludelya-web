@@ -479,6 +479,16 @@ export function CatalogPage() {
       {message && <Notice>{message}</Notice>}
       {catalog.isPending && <p role="status">Cargando servicios…</p>}
       {catalog.isError && <Notice error>No se pudo consultar el catálogo.</Notice>}
+      {catalog.data && (
+        <ManagementPagination
+          label="Paginación de servicios superior"
+          itemNames={['servicio', 'servicios']}
+          page={page}
+          hasNext={catalog.data.hasNext}
+          totals={catalog.data}
+          onChange={setPage}
+        />
+      )}
       {catalog.data?.items.length === 0 && (
         <p>
           {page === 0
@@ -528,11 +538,16 @@ export function CatalogPage() {
           </article>
         ))}
       </div>
-      <ManagementPagination
-        page={page}
-        hasNext={catalog.data?.hasNext ?? false}
-        onChange={setPage}
-      />
+      {catalog.data && (
+        <ManagementPagination
+          label="Paginación de servicios inferior"
+          itemNames={['servicio', 'servicios']}
+          page={page}
+          hasNext={catalog.data.hasNext}
+          totals={catalog.data}
+          onChange={setPage}
+        />
+      )}
     </>
   );
 }

@@ -151,6 +151,8 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
     route.fulfill({
       json: {
         hasNext: false,
+        totalItems: 4,
+        totalPages: 1,
         items: [
           { ...service, id: 'bath' },
           { ...service, id: 'cut', name: 'Corte' },
@@ -169,6 +171,15 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
   await page.goto('/gestion/servicios');
   const cards = page.getByRole('article');
   await expect(cards).toHaveCount(4);
+  for (const position of ['superior', 'inferior']) {
+    const pagination = page.getByRole('navigation', { name: `Paginación de servicios ${position}` });
+    const previous = pagination.getByRole('button', { name: 'Anterior' });
+    const next = pagination.getByRole('button', { name: 'Siguiente' });
+    await expect(pagination.getByText('Página 1 de 1 · 4 servicios')).toBeVisible();
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeDisabled();
+    expect((await previous.boundingBox())?.y).toBe((await next.boundingBox())?.y);
+  }
   const heights = await cards.evaluateAll((items) =>
     items.map((item) => item.getBoundingClientRect().height),
   );
