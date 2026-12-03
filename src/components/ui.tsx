@@ -48,7 +48,7 @@ export function Modal({
   description?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  placement?: 'right';
+  placement?: 'right' | 'responsive-editor';
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
@@ -57,7 +57,11 @@ export function Modal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
         <DialogPrimitive.Content
-          className={cn('dialog-content', placement === 'right' && 'dialog-side-panel')}
+          className={cn(
+            'dialog-content',
+            placement && 'dialog-side-panel',
+            placement === 'responsive-editor' && 'dialog-editor',
+          )}
           onCloseAutoFocus={onCloseAutoFocus}
         >
           <DialogPrimitive.Title className="dialog-title">{title}</DialogPrimitive.Title>

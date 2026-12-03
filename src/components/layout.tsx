@@ -27,31 +27,51 @@ import {
 } from '../features/customer/client-session';
 import { OwnerLogout } from '../features/management/OwnerAccess';
 import { Button } from './ui';
+import type { LandingFieldEditor } from '../features/landing/LandingPage';
 
 /** Identidad textual acompañada del logotipo original facilitado para el proyecto. */
 export function Brand({
   light = false,
   previewCopy,
+  renderEditable,
 }: {
   light?: boolean;
   previewCopy?: LandingCopy;
+  renderEditable?: LandingFieldEditor;
 }) {
   const business = usePublicBusiness();
   const copy = previewCopy ?? business.data?.landingCopy;
   const name = copy?.businessName ?? initialLandingCopy.businessName;
-  return (
-    <Link to="/" className={`brand ${light ? 'brand-light' : ''}`} aria-label={`${name}, inicio`}>
-      <img src={landingImageSource(copy?.logoImage, '/logo.jpeg')} alt="" />
-      <span>
-        {name === initialLandingCopy.businessName ? (
-          <>
-            La Guaupelu <i>de Lya</i>
-          </>
-        ) : (
-          name
+  const className = `brand ${light ? 'brand-light' : ''}`;
+  const editable = renderEditable ?? ((_field, content) => content);
+  const content = (
+    <>
+      {editable(
+        'logoImage',
+        <img src={landingImageSource(copy?.logoImage, '/logo.jpeg')} alt="" />,
+      )}
+      <span className={renderEditable ? 'landing-editor-brand-copy' : undefined}>
+        {editable(
+          'businessName',
+          name === initialLandingCopy.businessName ? (
+            <>
+              La Guaupelu <i>de Lya</i>
+            </>
+          ) : (
+            name
+          ),
         )}
-        <small>{copy?.businessTagline ?? initialLandingCopy.businessTagline}</small>
+        <small>
+          {editable('businessTagline', copy?.businessTagline ?? initialLandingCopy.businessTagline)}
+        </small>
       </span>
+    </>
+  );
+  return renderEditable ? (
+    <div className={className}>{content}</div>
+  ) : (
+    <Link to="/" className={className} aria-label={`${name}, inicio`}>
+      {content}
     </Link>
   );
 }
@@ -63,6 +83,37 @@ export function ScrollToTop() {
     if (!hash) window.scrollTo(0, 0);
   }, [pathname, hash]);
   return null;
+}
+
+export function PublicNavigation({ open = false, preview = false }) {
+  return (
+    <nav
+      id={preview ? undefined : 'public-nav'}
+      className={open ? 'public-nav open' : 'public-nav'}
+      aria-label="Principal"
+      inert={preview || undefined}
+    >
+      <a href="/#servicios">Nuestros cuidados</a>
+      <a href="/#filosofia">El espacio de Lya</a>
+      <a href="/#contacto">Contacto</a>
+      <Button asChild size="small">
+        <Link to="/reservar">
+          Reservar cita <ArrowUpRight size={16} />
+        </Link>
+      </Button>
+    </nav>
+  );
+}
+
+export function PublicFooter({ previewCopy }: { previewCopy?: LandingCopy }) {
+  return (
+    <footer className="footer" inert={Boolean(previewCopy) || undefined}>
+      <div className="container footer-inner">
+        <Brand previewCopy={previewCopy} />
+        <p>Pequeños cuidados. Grandes vínculos.</p>
+      </div>
+    </footer>
+  );
 }
 
 /** Marco público con menú móvil y aviso de demostración en todos los recorridos. */
@@ -108,20 +159,7 @@ export function PublicLayout() {
       <header className="public-header">
         <div className="container header-inner">
           <Brand />
-          <nav
-            id="public-nav"
-            className={menu === 'navigation' ? 'public-nav open' : 'public-nav'}
-            aria-label="Principal"
-          >
-            <a href="/#servicios">Nuestros cuidados</a>
-            <a href="/#filosofia">El espacio de Lya</a>
-            <a href="/#contacto">Contacto</a>
-            <Button asChild size="small">
-              <Link to="/reservar">
-                Reservar cita <ArrowUpRight size={16} />
-              </Link>
-            </Button>
-          </nav>
+          <PublicNavigation open={menu === 'navigation'} />
           <div className="public-header-actions" data-signed-in={!!profile}>
             <button
               type="button"
@@ -180,12 +218,7 @@ export function PublicLayout() {
       <main id="main-content">
         <Outlet />
       </main>
-      <footer className="footer">
-        <div className="container footer-inner">
-          <Brand />
-          <p>Pequeños cuidados. Grandes vínculos.</p>
-        </div>
-      </footer>
+      <PublicFooter />
     </>
   );
 }

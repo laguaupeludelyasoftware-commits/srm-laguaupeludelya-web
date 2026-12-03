@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
-import { Button, Field, Notice } from '../../components/ui';
-import { Brand } from '../../components/layout';
+import { Menu, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, Field, Modal, Notice } from '../../components/ui';
+import { Brand, PublicFooter, PublicNavigation } from '../../components/layout';
 import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
-import { LandingPage, type LandingSection } from '../landing/LandingPage';
+import { LandingPage, type LandingFieldEditor } from '../landing/LandingPage';
 import { ownerRequest, ownerToken } from './OwnerAccess';
 import { convertLandingImage } from './landing-image';
 
@@ -12,11 +13,10 @@ const queryKey = ['owner-landing-copy'];
 
 type Copies = { draft: Partial<LandingCopy>; published: Partial<LandingCopy> };
 
-type PreviewSection = LandingSection | 'identity' | 'metadata';
 type ImageField = 'logoImage' | 'photoImage';
 
 const sections: {
-  id: PreviewSection;
+  id: 'hero' | 'services' | 'philosophy' | 'contact' | 'identity' | 'metadata';
   title: string;
   image?: { field: ImageField; label: string };
   fields: [keyof LandingCopy, string, boolean?][];
@@ -86,6 +86,9 @@ const sections: {
   },
 ];
 
+const textFields = sections.flatMap((section) => section.fields);
+const images = sections.flatMap((section) => (section.image ? [section.image] : []));
+
 function useImagePreview(file: File | undefined) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -98,41 +101,6 @@ function useImagePreview(file: File | undefined) {
   return url;
 }
 
-function SectionPreview({
-  section,
-  copy,
-  files,
-}: {
-  section: PreviewSection;
-  copy: LandingCopy;
-  files: Partial<Record<ImageField, File>>;
-}) {
-  const logo = useImagePreview(files.logoImage);
-  const photo = useImagePreview(files.photoImage);
-  const preview = {
-    ...copy,
-    logoImage: logo ?? copy.logoImage,
-    photoImage: photo ?? copy.photoImage,
-  };
-  if (section === 'metadata') {
-    return (
-      <div className="landing-editor-search-preview">
-        <strong>{preview.metaTitle}</strong>
-        <p>{preview.metaDescription}</p>
-      </div>
-    );
-  }
-  return (
-    <div inert>
-      {section === 'identity' ? (
-        <Brand previewCopy={preview} />
-      ) : (
-        <LandingPage previewCopy={preview} previewSection={section} />
-      )}
-    </div>
-  );
-}
-
 export function LandingCopyForm() {
   const client = useQueryClient();
   const copies = useQuery({
@@ -142,7 +110,10 @@ export function LandingCopyForm() {
   });
   const [edits, setEdits] = useState<Partial<LandingCopy>>({});
   const [files, setFiles] = useState<Partial<Record<ImageField, File>>>({});
-  const [preview, setPreview] = useState<PreviewSection>();
+  const [selection, setSelection] = useState<keyof LandingCopy | 'metadata'>();
+  const activeTrigger = useRef<HTMLButtonElement>(null);
+  const logoPreview = useImagePreview(files.logoImage);
+  const photoPreview = useImagePreview(files.photoImage);
   const dirty = Object.keys(edits).length > 0 || Object.values(files).some(Boolean);
   const [message, setMessage] = useState('');
   const [preparing, setPreparing] = useState(false);
@@ -164,7 +135,7 @@ export function LandingCopyForm() {
         await copies.refetch();
         setEdits({});
         setFiles({});
-        setPreview(undefined);
+        setSelection(undefined);
         throw new Error('El borrador ha cambiado. Revísalo de nuevo.');
       }
       if (!response.ok) throw new Error('No se pudieron guardar los cambios de portada.');
@@ -179,27 +150,21 @@ export function LandingCopyForm() {
     },
   });
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save() {
+    if (!copies.data) return;
     setMessage('');
-    const form = new FormData(event.currentTarget);
-    const draft = Object.fromEntries(
-      (Object.keys(initialLandingCopy) as (keyof typeof initialLandingCopy)[]).map((field) => [
-        field,
-        form.get(field)?.toString().trim() ??
-          copies.data?.draft[field] ??
-          copies.data?.published[field] ??
-          initialLandingCopy[field],
-      ]),
-    ) as LandingCopy;
+    const draft = {
+      ...initialLandingCopy,
+      ...copies.data.published,
+      ...copies.data.draft,
+      ...edits,
+    };
     setImageError('');
     setPreparing(true);
     try {
       for (const field of ['logoImage', 'photoImage'] as const) {
-        const file = form.get(field);
-        const previous = copies.data?.draft[field] ?? copies.data?.published[field];
-        if (file instanceof File && file.size) draft[field] = await convertLandingImage(file);
-        else if (previous) draft[field] = previous;
+        const file = files[field];
+        if (file) draft[field] = await convertLandingImage(file);
       }
     } catch (error) {
       setImageError(error instanceof Error ? error.message : 'No se pudo preparar la imagen.');
@@ -220,107 +185,110 @@ export function LandingCopyForm() {
   });
   const busy = preparing || change.isPending;
   const previewCopy = { ...draft, ...edits };
+  const image = images.find(({ field }) => field === selection);
+  const relatedAlt = image?.field === 'logoImage' ? 'logoAlt' : 'photoAlt';
+  const fields = textFields.filter(
+    ([field]) =>
+      field === selection ||
+      (image && field === relatedAlt) ||
+      (selection === 'metadata' && (field === 'metaTitle' || field === 'metaDescription')),
+  );
+  const title =
+    selection === 'metadata' ? 'Metadatos de búsqueda' : (image?.label ?? fields[0]?.[1] ?? '');
+  const renderEditable: LandingFieldEditor = (field, content, block) => {
+    const Wrapper = block ? 'div' : 'span';
+    const imageLabel = images.find((entry) => entry.field === field)?.label;
+    const fieldLabel = textFields.find(([key]) => key === field)?.[1];
+    return (
+      <Wrapper className="landing-editable" data-image={imageLabel ? true : undefined}>
+        {content}
+        <Pencil className="landing-editable-pencil" size={16} aria-hidden="true" />
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={imageLabel ?? `Editar ${fieldLabel?.toLocaleLowerCase('es')}`}
+          onClick={(event) => {
+            activeTrigger.current = event.currentTarget;
+            setSelection(field);
+          }}
+        />
+      </Wrapper>
+    );
+  };
+
+  function applyEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setEdits((previous) => {
+      const next = { ...previous };
+      for (const [field] of fields) {
+        const value = String(values.get(field)).trim();
+        if (value === draft[field]) delete next[field];
+        else next[field] = value;
+      }
+      return next;
+    });
+    if (image) {
+      const file = values.get(image.field);
+      if (file instanceof File && file.size) {
+        setFiles((previous) => ({ ...previous, [image.field]: file }));
+      }
+    }
+    setMessage('');
+    setImageError('');
+    setSelection(undefined);
+  }
+
+  const visualCopy = {
+    ...previewCopy,
+    logoImage: logoPreview ?? previewCopy.logoImage,
+    photoImage: photoPreview ?? previewCopy.photoImage,
+  };
+
   return (
-    <div className="form-stack">
+    <div className="landing-editor">
       <nav className="landing-editor-nav" aria-label="Secciones de la portada">
-        {sections.map(({ id, title }) => (
-          <a key={id} href={`#editar-${id}`}>
-            {title}
-          </a>
-        ))}
+        {sections.map(({ id, title: sectionTitle }) =>
+          id === 'metadata' ? (
+            <Button
+              key={id}
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={(event) => {
+                activeTrigger.current = event.currentTarget;
+                setSelection(id);
+              }}
+            >
+              {sectionTitle}
+            </Button>
+          ) : (
+            <a key={id} href={`#editar-${id}`}>
+              {sectionTitle}
+            </a>
+          ),
+        )}
       </nav>
-      <form
-        className="form-stack"
-        key={JSON.stringify(draft)}
-        onSubmit={save}
-        onChange={(event) => {
-          const field = event.target;
-          if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
-          setMessage('');
-          if (field instanceof HTMLInputElement && field.type === 'file') {
-            setFiles((previous) => ({ ...previous, [field.name]: field.files?.[0] }));
-          } else {
-            setEdits((previous) => ({ ...previous, [field.name]: field.value }));
-          }
-        }}
+      <section className="landing-editor-canvas" aria-label="Vista previa de la portada">
+        <div className="landing-editor-brand" id="editar-identity">
+          <Brand previewCopy={visualCopy} renderEditable={renderEditable} />
+          <PublicNavigation preview />
+          <span className="icon-button landing-editor-menu" aria-hidden="true">
+            <Menu />
+          </span>
+        </div>
+        <LandingPage previewCopy={visualCopy} renderEditable={renderEditable} />
+        <PublicFooter previewCopy={visualCopy} />
+      </section>
+      <div
+        className="landing-editor-actions"
+        data-sticky={dirty || hasUnpublishedDraft || undefined}
       >
-        {sections.map(({ id, title, fields, image }) => (
-          <section
-            className="panel landing-editor-section"
-            key={id}
-            id={`editar-${id}`}
-            aria-labelledby={`titulo-editor-${id}`}
-          >
-            <div className="landing-editor-heading">
-              <h2 id={`titulo-editor-${id}`}>{title}</h2>
-              <Button
-                type="button"
-                variant="outline"
-                aria-expanded={preview === id}
-                onClick={() => setPreview(preview === id ? undefined : id)}
-              >
-                {preview === id ? 'Ocultar vista previa' : 'Ver vista previa'}
-              </Button>
-            </div>
-            <div className="landing-editor-block" data-preview={preview === id || undefined}>
-              {preview === id && (
-                <section aria-label={`Vista previa de ${title}`} className="landing-editor-preview">
-                  <SectionPreview section={id} copy={previewCopy} files={files} />
-                </section>
-              )}
-              <fieldset
-                className="form-stack landing-editor-fields"
-                aria-label={title}
-                disabled={busy}
-              >
-                {fields.map(([field, label, multiline]) => (
-                  <Field key={field} label={label} htmlFor={field}>
-                    {multiline ? (
-                      <textarea
-                        id={field}
-                        name={field}
-                        rows={field === 'philosophyBody' ? 8 : 3}
-                        maxLength={field === 'metaDescription' ? 300 : 4000}
-                        required
-                        defaultValue={draft[field]}
-                      />
-                    ) : (
-                      <input
-                        id={field}
-                        name={field}
-                        maxLength={
-                          field === 'metaTitle'
-                            ? 120
-                            : field === 'logoAlt' || field === 'photoAlt'
-                              ? 300
-                              : 4000
-                        }
-                        required
-                        defaultValue={draft[field]}
-                      />
-                    )}
-                  </Field>
-                ))}
-                {image && (
-                  <Field
-                    label={image.label}
-                    htmlFor={image.field}
-                    hint="JPG, PNG o WebP de hasta 12 MB. Al guardar se convierte a WebP."
-                  >
-                    <input
-                      id={image.field}
-                      name={image.field}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                    />
-                  </Field>
-                )}
-              </fieldset>
-            </div>
-          </section>
-        ))}
+        {change.isError && <Notice error>{change.error.message}</Notice>}
+        {imageError && <Notice error>{imageError}</Notice>}
+        {message && <Notice>{message}</Notice>}
         <div className="row-actions">
-          <Button type="submit" disabled={busy || !dirty}>
+          <Button type="button" disabled={busy || !dirty} onClick={() => void save()}>
             Guardar borrador
           </Button>
           <Button
@@ -334,10 +302,68 @@ export function LandingCopyForm() {
             Publicar portada
           </Button>
         </div>
-      </form>
-      {change.isError && <Notice error>{change.error.message}</Notice>}
-      {imageError && <Notice error>{imageError}</Notice>}
-      {message && <Notice>{message}</Notice>}
+      </div>
+      <Modal
+        open={Boolean(selection)}
+        onOpenChange={(open) => {
+          if (!open) setSelection(undefined);
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          activeTrigger.current?.focus({ preventScroll: true });
+        }}
+        placement="responsive-editor"
+        title={title}
+        description="Aplica el cambio para revisarlo en la vista previa."
+      >
+        {selection && (
+          <form className="form-stack" key={selection} onSubmit={applyEdit}>
+            {image && (
+              <Field
+                label={image.label}
+                htmlFor={image.field}
+                hint="JPG, PNG o WebP de hasta 12 MB. Al guardar se convierte a WebP."
+              >
+                <input
+                  id={image.field}
+                  name={image.field}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                />
+              </Field>
+            )}
+            {fields.map(([field, label, multiline]) => (
+              <Field key={field} label={label} htmlFor={field}>
+                {multiline ? (
+                  <textarea
+                    id={field}
+                    name={field}
+                    rows={field === 'philosophyBody' ? 8 : 3}
+                    maxLength={field === 'metaDescription' ? 300 : 4000}
+                    required
+                    defaultValue={previewCopy[field]}
+                  />
+                ) : (
+                  <input
+                    id={field}
+                    name={field}
+                    maxLength={
+                      field === 'metaTitle'
+                        ? 120
+                        : field === 'logoAlt' || field === 'photoAlt'
+                          ? 300
+                          : 4000
+                    }
+                    required
+                    defaultValue={previewCopy[field]}
+                  />
+                )}
+              </Field>
+            ))}
+            <Button type="submit">Aplicar cambio</Button>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

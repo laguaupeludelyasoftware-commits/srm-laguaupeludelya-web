@@ -104,8 +104,11 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   let draft: Record<string, string> = {};
   let published: Record<string, string> = {};
+  const service = { id: 'bano', name: 'Baño', description: 'Baño y secado', species: ['Perro'] };
   await page.route('**/api/public/business', (route) =>
-    route.fulfill({ json: { contact: null, services: [], hours: [], landingCopy: published } }),
+    route.fulfill({
+      json: { contact: null, services: [service], hours: [], landingCopy: published },
+    }),
   );
   await page.route('**/api/management/landing-copy', (route) => {
     if (route.request().method() === 'PUT') draft = route.request().postDataJSON();
@@ -122,44 +125,73 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     .getByRole('link', { name: 'Portada' })
     .click();
   await expect(page).toHaveURL(/\/gestion\/portada$/);
-  await page.getByLabel('Titular principal').fill('Cuidado a su ritmo');
-  await page.getByLabel('Nombre público del negocio').fill('La Pelu de Lya');
-  await page.getByLabel('Primera frase de la franja').fill('Cada visita a su ritmo');
-  await page.getByLabel('Título de la página', { exact: true }).fill('Peluquería de Lya');
-  await page.getByLabel('Descripción de la página').fill('Cuidado en cada visita.');
-  await page.getByLabel('Descripción alternativa del logotipo').fill('Nuevo logotipo de Lya');
-  await page.getByLabel('Sustituir logotipo').setInputFiles('public/logo.jpeg');
-  await page.getByLabel('Descripción alternativa de la foto').fill('Nueva foto de la peluquería');
+  const preview = page.getByRole('region', { name: 'Vista previa de la portada' });
+  await expect(preview.getByText('Baño y secado')).toBeVisible();
+  const previewBooking = preview.locator('a[aria-label="Reservar Baño"]');
+  await expect(previewBooking).toBeVisible();
+  expect(
+    await previewBooking.evaluate((link) => {
+      (link as HTMLElement).focus();
+      return document.activeElement === link;
+    }),
+  ).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  const editor = page.getByRole('dialog');
+  const apply = () => editor.getByRole('button', { name: 'Aplicar cambio' }).click();
+  for (const [label, value] of [
+    ['Titular principal', 'Cuidado a su ritmo'],
+    ['Nombre público del negocio', 'La Pelu de Lya'],
+    ['Primera frase de la franja', 'Cada visita a su ritmo'],
+  ]) {
+    await preview
+      .getByRole('button', { name: `Editar ${label.toLocaleLowerCase('es')}`, exact: true })
+      .click();
+    await editor.getByLabel(label, { exact: true }).fill(value);
+    await apply();
+  }
+  await page.getByRole('button', { name: 'Metadatos de búsqueda' }).click();
+  await editor.getByLabel('Título de la página', { exact: true }).fill('Peluquería de Lya');
+  await editor.getByLabel('Descripción de la página').fill('Cuidado en cada visita.');
+  await apply();
+  await preview.locator('#editar-hero').getByRole('button', { name: 'Sustituir logotipo' }).click();
+  await editor.getByLabel('Descripción alternativa del logotipo').fill('Nuevo logotipo de Lya');
+  await editor.getByLabel('Sustituir logotipo').setInputFiles('public/logo.jpeg');
+  await apply();
   await page
+    .getByRole('navigation', { name: 'Secciones de la portada' })
+    .getByRole('link', { name: 'Filosofía' })
+    .click();
+  await expect(page).toHaveURL(/#editar-philosophy$/);
+  await preview.getByRole('button', { name: 'Sustituir foto de filosofía' }).click();
+  await editor.getByLabel('Descripción alternativa de la foto').fill('Nueva foto de la peluquería');
+  await editor
     .getByLabel('Sustituir foto de filosofía')
     .setInputFiles('public/imagen-landing-page.webp');
-  const hero = page.getByRole('region', { name: 'Presentación', exact: true });
-  await hero.getByRole('button', { name: 'Ver vista previa' }).click();
-  const preview = hero.getByRole('region', { name: 'Vista previa de Presentación' });
+  await apply();
   await expect(preview.getByText('Cuidado a su ritmo', { exact: false })).toBeVisible();
   await expect(preview.locator('img[alt="Nuevo logotipo de Lya"]')).toHaveAttribute(
     'src',
     /^blob:/,
   );
-  await expect(preview.locator('#filosofia')).toHaveCount(0);
+  await expect(preview.locator('#editar-philosophy')).toBeVisible();
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   await expect(preview.locator('img[alt="Nuevo logotipo de Lya"]')).toHaveAttribute(
     'src',
     /^data:image\/webp;base64,UklGR/,
   );
-  const philosophy = page.getByRole('region', { name: 'Filosofía', exact: true });
-  await philosophy.getByRole('button', { name: 'Ver vista previa' }).click();
-  await expect(philosophy.locator('img[alt="Nueva foto de la peluquería"]')).toHaveAttribute(
+  await expect(preview.locator('img[alt="Nueva foto de la peluquería"]')).toHaveAttribute(
     'src',
     /^data:image\/webp;base64,UklGR/,
   );
-  await expect(preview).toHaveCount(0);
   expect(published).toEqual({});
   await page.getByRole('button', { name: 'Publicar portada' }).click();
   await expect(page.getByText('Textos publicados en la portada.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidado a su ritmo');
+  await expect(page.getByRole('link', { name: 'Reservar Baño' })).toBeVisible();
   await expect(
     page.getByRole('banner').getByRole('link', { name: 'La Pelu de Lya, inicio' }),
   ).toBeVisible();
@@ -242,7 +274,9 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
       archived = true;
       return route.fulfill({ status: 204 });
     }
-    return route.fulfill({ json: { name: bea.name, alias: bea.alias, phone: bea.phone, notes: '' } });
+    return route.fulfill({
+      json: { name: bea.name, alias: bea.alias, phone: bea.phone, notes: '' },
+    });
   });
   await page.goto('/gestion/clientes');
   await expect(page.getByRole('link', { name: 'Ver ficha de Ana' })).toBeVisible();

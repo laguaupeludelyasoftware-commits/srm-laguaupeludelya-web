@@ -30,18 +30,24 @@ const carePhrases = [
   { Icon: Heart, field: 'carePhraseFour' },
 ] as const;
 
-/** Presentación pública con el contacto y catálogo publicados por el negocio. */
-export type LandingSection = 'hero' | 'services' | 'philosophy' | 'contact';
+export type LandingFieldEditor = (
+  field: keyof LandingCopy,
+  content: React.ReactNode,
+  block?: boolean,
+) => React.ReactNode;
 
+/** Presentación pública con el contacto y catálogo publicados por el negocio. */
 export function LandingPage({
   previewCopy,
-  previewSection,
+  renderEditable,
 }: {
   previewCopy?: LandingCopy;
-  previewSection?: LandingSection;
+  renderEditable?: LandingFieldEditor;
 } = {}) {
   const business = usePublicBusiness();
   const copy = previewCopy ?? { ...initialLandingCopy, ...business.data?.landingCopy };
+  const editable = renderEditable ?? ((_field, content) => content);
+  const editing = Boolean(renderEditable);
   useEffect(() => {
     if (previewCopy || !business.data?.landingCopy?.metaTitle) return;
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
@@ -112,119 +118,122 @@ export function LandingPage({
 
   return (
     <>
-      {(!previewSection || previewSection === 'hero') && (
-        <>
-          <section className="hero container">
-            <motion.div
-              className="hero-copy"
-              initial={previewCopy ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55 }}
-            >
-              <span className="eyebrow">
-                <span className="tiny-line" /> {copy.heroEyebrow}
-              </span>
-              <h1>
-                {copy.heroTitle} <em>{copy.heroEmphasis}</em>
-                <svg className="hero-underline" viewBox="0 0 250 16" aria-hidden="true">
-                  <path
-                    d="M3 10Q100 0 244 8M20 15Q150 7 220 12"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  />
-                </svg>
-              </h1>
-              <p>{copy.heroDescription}</p>
-            </motion.div>
-            <motion.div
-              className="hero-art"
-              initial={previewCopy ? false : { opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.7 }}
-            >
-              <span className="art-sparkle art-sparkle-one" aria-hidden="true">
-                <Sparkle size={50} strokeWidth={1} />
-              </span>
-              <div className="logo-arch">
-                <img src={landingImageSource(copy.logoImage, '/logo.jpeg')} alt={copy.logoAlt} />
-              </div>
-              <Leaf className="art-leaf" size={55} strokeWidth={1} />
-            </motion.div>
-          </section>
-          <div className="care-ribbon">
-            <div className="care-ribbon-line">
-              {carePhrases.map(({ Icon, field }, index) => (
-                <span className="care-ribbon-item" key={field}>
-                  {index > 0 && <Sparkle className="ribbon-star" size={16} aria-hidden="true" />}
-                  <span className="care-ribbon-phrase">
-                    <Icon size={17} aria-hidden="true" /> {copy[field]}
-                  </span>
-                </span>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-      {(!previewSection || previewSection === 'services') && (
-        <section id="servicios" className="section container">
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">{copy.servicesEyebrow}</span>
-              <h2>
-                {copy.servicesTitle}
-                <br />
-                <em>{copy.servicesEmphasis}</em>
-              </h2>
-            </div>
-            <p>{copy.servicesDescription}</p>
-          </div>
-          <div className="service-grid">
-            {business.isPending && <p role="status">Cargando servicios…</p>}
-            {business.isError && <p role="status">No se pudieron cargar los servicios.</p>}
-            {business.isSuccess && services.length === 0 && (
-              <p role="status">Aún no hay servicios publicados.</p>
-            )}
-            {primaryServices.map(renderService)}
-          </div>
-          {additionalServices.length > 0 && (
-            <div className={`service-disclosure${showAllServices ? '' : ' is-collapsed'}`}>
-              <div className="service-disclosure-action">
-                <Button
-                  type="button"
-                  aria-expanded={showAllServices}
-                  aria-controls="servicios-adicionales"
-                  onClick={() => setShowAllServices((open) => !open)}
-                >
-                  {showAllServices ? 'Mostrar menos' : 'Mostrar más servicios'}
-                  {showAllServices ? (
-                    <ChevronUp size={17} aria-hidden="true" />
-                  ) : (
-                    <ChevronDown size={17} aria-hidden="true" />
-                  )}
-                </Button>
-              </div>
-              <div
-                className="service-disclosure-content"
-                id="servicios-adicionales"
-                aria-hidden={!showAllServices}
-                inert={!showAllServices}
-              >
-                <div className="service-grid service-grid-more">
-                  {additionalServices.map((service, index) =>
-                    renderService(service, index + primaryServices.length),
-                  )}
-                </div>
-              </div>
-            </div>
+      <section id={editing ? 'editar-hero' : undefined} className="hero container">
+        <motion.div
+          className="hero-copy"
+          initial={previewCopy ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55 }}
+        >
+          <span className="eyebrow">
+            <span className="tiny-line" /> {editable('heroEyebrow', copy.heroEyebrow)}
+          </span>
+          <h1>
+            {editable('heroTitle', copy.heroTitle)}{' '}
+            <em>{editable('heroEmphasis', copy.heroEmphasis)}</em>
+            <svg className="hero-underline" viewBox="0 0 250 16" aria-hidden="true">
+              <path
+                d="M3 10Q100 0 244 8M20 15Q150 7 220 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+            </svg>
+          </h1>
+          <p>{editable('heroDescription', copy.heroDescription)}</p>
+        </motion.div>
+        <motion.div
+          className="hero-art"
+          initial={previewCopy ? false : { opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.7 }}
+        >
+          <span className="art-sparkle art-sparkle-one" aria-hidden="true">
+            <Sparkle size={50} strokeWidth={1} />
+          </span>
+          {editable(
+            'logoImage',
+            <div className="logo-arch">
+              <img src={landingImageSource(copy.logoImage, '/logo.jpeg')} alt={copy.logoAlt} />
+            </div>,
+            true,
           )}
-          <p className="section-footnote">{copy.servicesNote}</p>
-        </section>
-      )}
-      {(!previewSection || previewSection === 'philosophy') && (
-        <section id="filosofia" className="philosophy">
-          <div className="container philosophy-grid">
-            <div className="philosophy-art">
+          <Leaf className="art-leaf" size={55} strokeWidth={1} />
+        </motion.div>
+      </section>
+      <div className="care-ribbon">
+        <div className="care-ribbon-line">
+          {carePhrases.map(({ Icon, field }, index) => (
+            <span className="care-ribbon-item" key={field}>
+              {index > 0 && <Sparkle className="ribbon-star" size={16} aria-hidden="true" />}
+              <span className="care-ribbon-phrase">
+                <Icon size={17} aria-hidden="true" /> {editable(field, copy[field])}
+              </span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <section id={editing ? 'editar-services' : 'servicios'} className="section container">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">{editable('servicesEyebrow', copy.servicesEyebrow)}</span>
+            <h2>
+              {editable('servicesTitle', copy.servicesTitle)}
+              <br />
+              <em>{editable('servicesEmphasis', copy.servicesEmphasis)}</em>
+            </h2>
+          </div>
+          <p>{editable('servicesDescription', copy.servicesDescription)}</p>
+        </div>
+        <div className="service-grid" inert={editing || undefined}>
+          {business.isPending && <p role="status">Cargando servicios…</p>}
+          {business.isError && <p role="status">No se pudieron cargar los servicios.</p>}
+          {business.isSuccess && services.length === 0 && (
+            <p role="status">Aún no hay servicios publicados.</p>
+          )}
+          {primaryServices.map(renderService)}
+        </div>
+        {additionalServices.length > 0 && (
+          <div
+            className={`service-disclosure${showAllServices ? '' : ' is-collapsed'}`}
+            inert={editing || undefined}
+          >
+            <div className="service-disclosure-action">
+              <Button
+                type="button"
+                aria-expanded={showAllServices}
+                aria-controls="servicios-adicionales"
+                onClick={() => setShowAllServices((open) => !open)}
+              >
+                {showAllServices ? 'Mostrar menos' : 'Mostrar más servicios'}
+                {showAllServices ? (
+                  <ChevronUp size={17} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={17} aria-hidden="true" />
+                )}
+              </Button>
+            </div>
+            <div
+              className="service-disclosure-content"
+              id="servicios-adicionales"
+              aria-hidden={!showAllServices}
+              inert={!showAllServices}
+            >
+              <div className="service-grid service-grid-more">
+                {additionalServices.map((service, index) =>
+                  renderService(service, index + primaryServices.length),
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+        <p className="section-footnote">{editable('servicesNote', copy.servicesNote)}</p>
+      </section>
+      <section id={editing ? 'editar-philosophy' : 'filosofia'} className="philosophy">
+        <div className="container philosophy-grid">
+          <div className="philosophy-art">
+            {editable(
+              'photoImage',
               <img
                 className="philosophy-image"
                 src={landingImageSource(copy.photoImage, '/imagen-landing-page.webp')}
@@ -232,97 +241,99 @@ export function LandingPage({
                 width={1254}
                 height={1254}
                 loading="lazy"
-              />
+              />,
+              true,
+            )}
+          </div>
+          <div>
+            <h2>{editable('philosophyTitle', copy.philosophyTitle)}</h2>
+            {editable(
+              'philosophyBody',
+              copy.philosophyBody
+                .split(/\n\s*\n/)
+                .map((paragraph, index) => <p key={index}>{paragraph}</p>),
+              true,
+            )}
+            <div className="philosophy-sign">
+              <Heart size={19} strokeWidth={1.2} />
+              <small>{editable('philosophySignatureNote', copy.philosophySignatureNote)}</small>
             </div>
-            <div>
-              <h2>{copy.philosophyTitle}</h2>
-              {copy.philosophyBody.split(/\n\s*\n/).map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
+          </div>
+        </div>
+      </section>
+      <section id={editing ? 'editar-contact' : 'contacto'} className="contact-section container">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">{editable('contactEyebrow', copy.contactEyebrow)}</span>
+            <h2>
+              {editable('contactTitle', copy.contactTitle)}{' '}
+              <em>{editable('contactEmphasis', copy.contactEmphasis)}</em>
+            </h2>
+          </div>
+          {business.isPending && <p role="status">Cargando datos de contacto…</p>}
+          {business.isError && <p role="status">No se pudieron cargar los datos de contacto.</p>}
+          {business.isSuccess && !contact && <p>Los datos de contacto aún no están publicados.</p>}
+        </div>
+        <div className="contact-details" inert={editing || undefined}>
+          <div className="published-hours">
+            <h3>
+              <Clock3 size={21} aria-hidden="true" /> Horario de atención
+            </h3>
+            {business.isPending && <p role="status">Cargando el horario…</p>}
+            {business.isError && <p>No se pudo consultar el horario.</p>}
+            {business.isSuccess &&
+              (!business.data.hours?.length ? (
+                <p>Horario pendiente de publicar.</p>
+              ) : (
+                <dl>
+                  {businessDays.map((label, index) => {
+                    const intervals =
+                      business.data.hours?.filter((interval) => interval.day === index + 1) ?? [];
+                    return (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd className={intervals.length ? undefined : 'hours-closed'}>
+                          {intervals.length
+                            ? intervals.map(({ start, end }) => (
+                                <span key={`${start}-${end}`}>
+                                  {start}–{end}
+                                </span>
+                              ))
+                            : 'Cerrado'}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
               ))}
-              <div className="philosophy-sign">
-                <Heart size={19} strokeWidth={1.2} />
-                <small>{copy.philosophySignatureNote}</small>
+            {(phone || whatsapp) && <LandingContactActions phone={phone} whatsapp={whatsapp} />}
+          </div>
+          {mapQuery && (
+            <section className="contact-map" aria-labelledby="contact-map-title">
+              <div className="contact-map-heading">
+                <h3 id="contact-map-title">
+                  <MapPin size={21} aria-hidden="true" /> Cómo llegar
+                </h3>
+                <a
+                  className="inline-link"
+                  href={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: mapQuery })}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Abrir indicaciones <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
               </div>
-            </div>
-          </div>
-        </section>
-      )}
-      {(!previewSection || previewSection === 'contact') && (
-        <section id="contacto" className="contact-section container">
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">{copy.contactEyebrow}</span>
-              <h2>
-                {copy.contactTitle} <em>{copy.contactEmphasis}</em>
-              </h2>
-            </div>
-            {business.isPending && <p role="status">Cargando datos de contacto…</p>}
-            {business.isError && <p role="status">No se pudieron cargar los datos de contacto.</p>}
-            {business.isSuccess && !contact && (
-              <p>Los datos de contacto aún no están publicados.</p>
-            )}
-          </div>
-          <div className="contact-details">
-            <div className="published-hours">
-              <h3>
-                <Clock3 size={21} aria-hidden="true" /> Horario de atención
-              </h3>
-              {business.isPending && <p role="status">Cargando el horario…</p>}
-              {business.isError && <p>No se pudo consultar el horario.</p>}
-              {business.isSuccess &&
-                (!business.data.hours?.length ? (
-                  <p>Horario pendiente de publicar.</p>
-                ) : (
-                  <dl>
-                    {businessDays.map((label, index) => {
-                      const intervals =
-                        business.data.hours?.filter((interval) => interval.day === index + 1) ?? [];
-                      return (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd className={intervals.length ? undefined : 'hours-closed'}>
-                            {intervals.length
-                              ? intervals.map(({ start, end }) => (
-                                  <span key={`${start}-${end}`}>
-                                    {start}–{end}
-                                  </span>
-                                ))
-                              : 'Cerrado'}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                ))}
-              {(phone || whatsapp) && <LandingContactActions phone={phone} whatsapp={whatsapp} />}
-            </div>
-            {!previewSection && mapQuery && (
-              <section className="contact-map" aria-labelledby="contact-map-title">
-                <div className="contact-map-heading">
-                  <h3 id="contact-map-title">
-                    <MapPin size={21} aria-hidden="true" /> Cómo llegar
-                  </h3>
-                  <a
-                    className="inline-link"
-                    href={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: mapQuery })}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Abrir indicaciones <ArrowUpRight size={15} aria-hidden="true" />
-                  </a>
-                </div>
-                <iframe
-                  title={`Mapa de ${copy.businessName}`}
-                  src={`https://www.google.com/maps?${new URLSearchParams({ q: mapQuery, z: '18', output: 'embed' })}`}
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                />
-              </section>
-            )}
-          </div>
-        </section>
-      )}
+              <iframe
+                title={`Mapa de ${copy.businessName}`}
+                src={`https://www.google.com/maps?${new URLSearchParams({ q: mapQuery, z: '18', output: 'embed' })}`}
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </section>
+          )}
+        </div>
+      </section>
     </>
   );
 }
