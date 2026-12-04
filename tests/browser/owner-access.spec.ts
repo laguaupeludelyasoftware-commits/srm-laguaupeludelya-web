@@ -382,11 +382,31 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await expect(page.getByRole('heading', { name: 'Bea de Luna (Bea)', exact: true })).toBeVisible();
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue('Bea');
   await expect(page.getByLabel('Alias interno')).toHaveValue('Bea de Luna');
-  await page.getByRole('button', { name: 'Eliminar cliente' }).click();
-  await expect(page.getByText(/Se borrarán definitivamente/)).toBeVisible();
+  const profileActions = page.locator('.management-profile-actions');
+  await profileActions.getByRole('button', { name: 'Guardar ficha' }).click();
+  await expect(page.getByText('Ficha guardada.')).toBeVisible();
+
+  const pets = page.locator('.client-pets-panel');
+  await pets.getByRole('button', { name: 'Añadir mascota' }).click();
+  const petDialog = page.getByRole('dialog', { name: 'Añadir mascota' });
+  await expect(petDialog.getByRole('button', { name: 'Guardar mascota' })).toBeVisible();
+  await petDialog.getByRole('button', { name: 'Cerrar' }).click();
+
+  const remove = profileActions.getByRole('button', { name: 'Eliminar cliente' });
+  await remove.click();
+  const removalDialog = page.getByRole('dialog', { name: /Eliminar la ficha/ });
+  await expect(removalDialog.getByText(/Se borrarán definitivamente/)).toBeVisible();
+  await removalDialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(remove).toBeFocused();
+  await remove.click();
   expect(archived).toBe(false);
-  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await removalDialog.getByRole('button', { name: 'Confirmar eliminación' }).click();
   await expect(page).toHaveURL(/\/gestion\/clientes$/);
+  await expect(page.getByRole('heading', { name: 'Clientes y mascotas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ficha del cliente' })).toHaveCount(0);
   await expect(page.getByText('No hay coincidencias')).toBeVisible();
   expect(archived).toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/gestion\/clientes$/);
+  await expect(page.getByRole('heading', { name: 'Ficha del cliente' })).toHaveCount(0);
 });

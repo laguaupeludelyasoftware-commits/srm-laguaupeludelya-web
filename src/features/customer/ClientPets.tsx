@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { PawPrint, Pencil, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, Modal, Notice } from '../../components/ui';
 import { PetFields, readPetFields, type PetDetails } from './PetForm';
@@ -113,10 +113,16 @@ export function ClientPets({
 
   if (onFirstPetSaved) return form;
 
+  const managementOverview = Boolean(clientId && !selectedPetId);
   return (
-    <section className="customer-page">
+    <section
+      className={managementOverview ? 'panel settings-panel client-pets-panel' : 'customer-page'}
+    >
       <div className="section-bar">
-        <h2>{clientId ? 'Mascotas' : 'Mis mascotas'}</h2>
+        <h2 className={managementOverview ? 'client-card-heading' : undefined}>
+          {managementOverview && <PawPrint aria-hidden="true" />}
+          {clientId ? 'Mascotas' : 'Mis mascotas'}
+        </h2>
         {!selectedPetId && (
           <Button type="button" onClick={() => open('new')} disabled={!pets.isSuccess}>
             <Plus size={17} /> Añadir mascota
@@ -124,10 +130,16 @@ export function ClientPets({
         )}
       </div>
       {message && <Notice>{message}</Notice>}
-      {pets.isPending && <p role="status">Cargando tus mascotas…</p>}
+      {pets.isPending && (
+        <p role="status">{managementOverview ? 'Cargando mascotas…' : 'Cargando tus mascotas…'}</p>
+      )}
       {pets.isError && (
         <>
-          <Notice error>No se pudieron consultar tus mascotas.</Notice>
+          <Notice error>
+            {managementOverview
+              ? 'No se pudieron consultar las mascotas.'
+              : 'No se pudieron consultar tus mascotas.'}
+          </Notice>
           <Button type="button" onClick={() => void pets.refetch()}>
             Reintentar
           </Button>

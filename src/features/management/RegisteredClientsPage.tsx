@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, Phone, Plus, ShieldCheck, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Mail, Phone, Plus, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../../components/layout';
 import { Button, EmptyState, Field, Modal, Notice } from '../../components/ui';
@@ -33,6 +33,7 @@ export function RegisteredClientsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [confirming, setConfirming] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
   const [creating, setCreating] = useState(false);
   const [savingClient, setSavingClient] = useState(false);
   const term = useManagementSearch(search);
@@ -85,10 +86,18 @@ export function RegisteredClientsPage() {
       });
       if (!response.ok) throw new Error('No se pudo eliminar el cliente.');
     },
-    onSuccess: async () => {
+    onSuccess: async (_, deletedId) => {
       setConfirming(false);
       setPage(0);
-      navigate('/gestion/clientes');
+      navigate('/gestion/clientes', { replace: true });
+      queryClient.removeQueries({ queryKey: [...clientsKey, 'summary', deletedId], exact: true });
+      queryClient.removeQueries({
+        queryKey: [
+          'management-profile',
+          `/api/management/clients/${encodeURIComponent(deletedId)}`,
+        ],
+        exact: true,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: clientsKey }),
         queryClient.invalidateQueries({ queryKey: ['booking-clients'] }),
@@ -96,7 +105,8 @@ export function RegisteredClientsPage() {
       ]);
     },
   });
-  const selected = summary.data;
+  const deletedSelection = removal.isSuccess && removal.variables === selectedId;
+  const selected = selectedId && !deletedSelection ? summary.data : undefined;
   const selectedLabel = selected
     ? clientLabel(selected.name, selected.alias)
     : 'Clientes y mascotas';
@@ -149,8 +159,9 @@ export function RegisteredClientsPage() {
         )}
         {selected && token && (
           <>
-            <nav className="choice-row" aria-label="Navegación de fichas">
+            <nav className="choice-row client-profile-nav" aria-label="Navegación de fichas">
               <Link className="inline-link" to="/gestion/clientes">
+                <ArrowLeft size={16} aria-hidden="true" />
                 Volver a clientes
               </Link>
               {petId && (
@@ -174,35 +185,7 @@ export function RegisteredClientsPage() {
                 />
               </>
             ) : (
-              <>
-                {selected.hasAccount !== false && (
-                  <section
-                    className="panel settings-panel client-validation"
-                    aria-labelledby="booking-validation"
-                  >
-                    <h2 className="client-card-heading" id="booking-validation">
-                      <ShieldCheck aria-hidden="true" />
-                      Validación presencial
-                    </h2>
-                    <p role="status">
-                      {selected.inPersonValidated
-                        ? 'Cuenta validada. Puede reservar más de una cita futura.'
-                        : 'Pendiente de validar. El límite inicial es de una cita futura.'}
-                    </p>
-                    {validation.isError && validation.variables === selected.id && (
-                      <Notice error>No se pudo validar la cuenta. Vuelve a intentarlo.</Notice>
-                    )}
-                    {!selected.inPersonValidated && (
-                      <Button
-                        type="button"
-                        disabled={validation.isPending}
-                        onClick={() => validation.mutate(selected.id)}
-                      >
-                        {validation.isPending ? 'Validando…' : 'Validar cliente'}
-                      </Button>
-                    )}
-                  </section>
-                )}
+              <div className="client-profile-layout">
                 <ManagementClientProfile
                   key={selected.id}
                   path={`/api/management/clients/${encodeURIComponent(selected.id)}`}
@@ -211,46 +194,94 @@ export function RegisteredClientsPage() {
                     void queryClient.invalidateQueries({ queryKey: ['booking-clients'] });
                     void queryClient.invalidateQueries({ queryKey: ['owner-agenda'] });
                   }}
-                />
-                <ClientPets key={selected.id} token={token} clientId={selected.id} />
-                <section className="panel settings-panel">
-                  {confirming ? (
-                    <>
-                      <p>
-                        ¿Eliminar la ficha de {selectedLabel}? Se borrarán definitivamente sus
-                        datos, sus mascotas y sus citas, incluidas las próximas. De las citas
-                        atendidas solo se guardarán la fecha, el servicio y el precio presupuestado,
-                        sin vincularlos al cliente.
-                      </p>
-                      {removal.isError && <Notice error>{removal.error.message}</Notice>}
-                      <div className="choice-row">
-                        <Button
-                          type="button"
-                          disabled={removal.isPending}
-                          onClick={() => removal.mutate(selected.id)}
-                        >
-                          Confirmar eliminación
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={removal.isPending}
-                          onClick={() => {
-                            removal.reset();
-                            setConfirming(false);
-                          }}
-                        >
-                          Cancelar
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
+                  secondaryAction={(saving) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="client-remove-button"
+                      disabled={saving}
+                      onClick={(event) => {
+                        removeButton.current = event.currentTarget;
+                        setConfirming(true);
+                      }}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
                       Eliminar cliente
                     </Button>
                   )}
-                </section>
-              </>
+                />
+                <div className="client-profile-sidebar">
+                  <ClientPets key={selected.id} token={token} clientId={selected.id} />
+                  {selected.hasAccount !== false && (
+                    <section
+                      className="panel settings-panel client-validation"
+                      aria-labelledby="booking-validation"
+                    >
+                      <h2 className="client-card-heading" id="booking-validation">
+                        <ShieldCheck aria-hidden="true" />
+                        Validación presencial
+                      </h2>
+                      <p role="status">
+                        {selected.inPersonValidated
+                          ? 'Cuenta validada. Puede reservar más de una cita futura.'
+                          : 'Pendiente de validar. El límite inicial es de una cita futura.'}
+                      </p>
+                      {validation.isError && validation.variables === selected.id && (
+                        <Notice error>No se pudo validar la cuenta. Vuelve a intentarlo.</Notice>
+                      )}
+                      {!selected.inPersonValidated && (
+                        <Button
+                          type="button"
+                          disabled={validation.isPending}
+                          onClick={() => validation.mutate(selected.id)}
+                        >
+                          {validation.isPending ? 'Validando…' : 'Validar cliente'}
+                        </Button>
+                      )}
+                    </section>
+                  )}
+                </div>
+                <Modal
+                  title={`¿Eliminar la ficha de ${selectedLabel}?`}
+                  description="Se borrarán definitivamente sus datos, sus mascotas y sus citas, incluidas las próximas. De las citas atendidas solo se guardarán la fecha, el servicio y el precio presupuestado, sin vincularlos al cliente."
+                  open={confirming}
+                  onCloseAutoFocus={(event) => {
+                    if (removeButton.current) {
+                      event.preventDefault();
+                      removeButton.current.focus();
+                    }
+                  }}
+                  onOpenChange={(open) => {
+                    if (!open && !removal.isPending) {
+                      removal.reset();
+                      setConfirming(false);
+                    }
+                  }}
+                >
+                  {removal.isError && <Notice error>{removal.error.message}</Notice>}
+                  <div className="choice-row">
+                    <Button
+                      type="button"
+                      variant="danger"
+                      disabled={removal.isPending}
+                      onClick={() => removal.mutate(selected.id)}
+                    >
+                      Confirmar eliminación
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={removal.isPending}
+                      onClick={() => {
+                        removal.reset();
+                        setConfirming(false);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </Modal>
+              </div>
             )}
           </>
         )}

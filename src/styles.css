@@ -2503,6 +2503,72 @@ td > small {
 .management-profile-form > .button {
   justify-self: start;
 }
+.client-profile-nav .inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.client-profile-layout,
+.client-profile-sidebar {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+.client-profile-layout .settings-panel {
+  min-width: 0;
+  padding: clamp(16px, 2.5vw, 28px);
+}
+.client-profile-layout .client-card-heading {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+}
+.management-client-profile .management-profile-form {
+  margin-top: 16px;
+}
+.management-client-profile .management-profile-form > .muted {
+  margin: 0;
+}
+.management-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.client-remove-button {
+  color: #943d32;
+  border-color: #e5c4bd;
+}
+.client-pets-panel .section-bar {
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.client-pets-panel .section-bar h2 svg {
+  background: #e8eddf;
+}
+.client-pets-panel .catalog-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.client-pets-panel .catalog-card {
+  background: #f7f8f2;
+}
+.client-pets-panel .empty-state {
+  padding: 22px 14px;
+}
+.client-pets-panel .empty-state p {
+  margin-bottom: 0;
+}
+.client-profile-sidebar .client-validation > p {
+  margin: 12px 0;
+}
+@media (min-width: 1100px) {
+  .client-profile-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+  }
+}
 .pet-visit-list {
   display: grid;
   gap: 12px;

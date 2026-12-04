@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Save, UserRound } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { bookingPrice, statusLabels } from '../../domain/rules';
@@ -12,12 +13,14 @@ function ProfileForm<T>({
   fields,
   read,
   onSaved,
+  secondaryAction,
 }: {
   path: string;
   title: string;
   fields: (value: T) => ReactNode;
   read: (data: FormData) => T;
   onSaved?: () => void;
+  secondaryAction?: (saving: boolean) => ReactNode;
 }) {
   const profile = useQuery({
     queryKey: ['management-profile', path],
@@ -46,16 +49,31 @@ function ProfileForm<T>({
     }
   }
   return (
-    <section className="panel settings-panel management-profile">
-      <h2>{title}</h2>
+    <section
+      className={`panel settings-panel management-profile${secondaryAction ? ' management-client-profile' : ''}`}
+    >
+      <h2 className={secondaryAction ? 'client-card-heading' : undefined}>
+        {secondaryAction && <UserRound aria-hidden="true" />}
+        {title}
+      </h2>
       {profile.isPending && <p role="status">Cargando ficha…</p>}
       {profile.isError && <Notice error>No se pudo cargar la ficha.</Notice>}
       {profile.data && (
         <form className="form-stack management-profile-form" onSubmit={save}>
           {fields(profile.data)}
-          <Button type="submit" disabled={saving}>
-            Guardar ficha
-          </Button>
+          {secondaryAction ? (
+            <div className="management-profile-actions">
+              <Button type="submit" disabled={saving}>
+                <Save size={16} aria-hidden="true" />
+                {saving ? 'Guardando…' : 'Guardar ficha'}
+              </Button>
+              {secondaryAction(saving)}
+            </div>
+          ) : (
+            <Button type="submit" disabled={saving}>
+              Guardar ficha
+            </Button>
+          )}
         </form>
       )}
       {result === 'saved' && <Notice>Ficha guardada.</Notice>}
@@ -64,12 +82,21 @@ function ProfileForm<T>({
   );
 }
 
-export function ManagementClientProfile({ path, onSaved }: { path: string; onSaved: () => void }) {
+export function ManagementClientProfile({
+  path,
+  onSaved,
+  secondaryAction,
+}: {
+  path: string;
+  onSaved: () => void;
+  secondaryAction: (saving: boolean) => ReactNode;
+}) {
   return (
     <ProfileForm<{ name: string; phone: string; notes: string; alias?: string | null }>
       path={path}
       title="Ficha del cliente"
       onSaved={onSaved}
+      secondaryAction={secondaryAction}
       read={(data) => ({
         name: String(data.get('name')),
         alias: String(data.get('alias')),
@@ -92,7 +119,12 @@ export function ManagementClientProfile({ path, onSaved }: { path: string; onSav
             htmlFor="profile-client-alias"
             hint="Opcional. Solo se muestra en el panel de gestión."
           >
-            <input id="profile-client-alias" name="alias" defaultValue={value.alias ?? ''} maxLength={100} />
+            <input
+              id="profile-client-alias"
+              name="alias"
+              defaultValue={value.alias ?? ''}
+              maxLength={100}
+            />
           </Field>
           <Field label="Teléfono de contacto" htmlFor="profile-client-phone">
             <input
