@@ -1,21 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
-import { getClientToken, sessionKey, useClientLogout, useClientProfile } from './client-session';
+import {
+  bookingReturnTo,
+  getClientToken,
+  sessionKey,
+  useClientLogout,
+  useClientProfile,
+} from './client-session';
 import { ClientPets } from './ClientPets';
 import { OnlineBooking } from './OnlineBooking';
 import { ReminderPreference } from './ReminderPreference';
-import { PendingEmailVerification } from './EmailVerification';
+import { emailVerificationPendingPath, PendingEmailVerification } from './EmailVerification';
 
 /** Registro y entrada de clientes mediante correo y contraseña. */
 export function ClientAccess({ register = false }: { register?: boolean }) {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const returnTo: unknown = state?.returnTo;
-  const destination =
-    typeof returnTo === 'string' && /^\/reservar(?:\?[^#]*)?$/.test(returnTo)
-      ? returnTo
-      : '/mi-espacio';
+  const destination = bookingReturnTo(state?.returnTo) ?? '/mi-espacio';
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
@@ -99,7 +101,11 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
       const { token } = result;
       if (typeof token !== 'string' || !token) throw new Error();
       sessionStorage.setItem(sessionKey, token);
-      navigate(destination, { replace: true });
+      if (register) {
+        navigate(emailVerificationPendingPath, { replace: true, state: { returnTo: destination } });
+      } else {
+        navigate(destination, { replace: true });
+      }
     } catch {
       setError('No se pudo completar la solicitud. Vuelve a intentarlo.');
     } finally {
@@ -277,6 +283,18 @@ export function ClientBooking() {
     return (
       <Navigate
         to="/iniciar-sesion"
+        replace
+        state={{ returnTo: location.pathname + location.search }}
+      />
+    );
+  }
+  if (
+    profile.data?.emailVerified === false &&
+    new URLSearchParams(location.search).get('seccion') !== 'citas'
+  ) {
+    return (
+      <Navigate
+        to={emailVerificationPendingPath}
         replace
         state={{ returnTo: location.pathname + location.search }}
       />

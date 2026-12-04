@@ -223,6 +223,8 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
   await page.getByLabel('Contraseña').fill('client-test-password');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
+  await page.getByRole('link', { name: 'Ir a Mi espacio' }).click();
   await expect(page.getByRole('heading', { name: 'Hola, Clara Prueba' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mi perfil' })).toBeVisible();
   await expect(page.getByText('Correo electrónico: clara@example.com')).toBeVisible();

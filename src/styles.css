@@ -1402,6 +1402,16 @@ legend {
 .access-panel .form-stack {
   margin-top: 0;
 }
+.verification-pending {
+  max-width: 34rem;
+}
+.verification-pending h1,
+.verification-pending .muted {
+  margin: 0;
+}
+.verification-pending .icon-orbit {
+  align-self: flex-start;
+}
 .access-divider {
   text-align: center;
   font-size: 0.7rem;

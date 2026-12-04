@@ -19,6 +19,11 @@ const EmailVerification = lazy(() =>
     default: m.EmailVerification,
   })),
 );
+const EmailVerificationPending = lazy(() =>
+  import('./features/customer/EmailVerification').then((m) => ({
+    default: m.EmailVerificationPending,
+  })),
+);
 const ClientAccount = lazy(() =>
   import('./features/customer/ClientAccount').then((m) => ({ default: m.ClientAccount })),
 );
@@ -81,6 +86,7 @@ export function App() {
                   <Route path="registro" element={<ClientAccess key="register" register />} />
                   <Route path="iniciar-sesion" element={<ClientAccess key="login" />} />
                   <Route path="verificar-correo" element={<EmailVerification />} />
+                  <Route path="verificar-correo/pendiente" element={<EmailVerificationPending />} />
                   <Route path="mi-espacio" element={<ClientAccount />} />
                   <Route path="reservar" element={<ClientBooking />} />
                   <Route

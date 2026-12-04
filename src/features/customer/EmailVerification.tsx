@@ -1,8 +1,45 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { MailCheck } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Notice } from '../../components/ui';
-import { getClientToken } from './client-session';
+import { bookingReturnTo, getClientToken, useClientProfile } from './client-session';
+
+export const emailVerificationPendingPath = '/verificar-correo/pendiente';
+
+/** Espera la confirmación en esta pestaña aunque el enlace se abra en otra. */
+export function EmailVerificationPending() {
+  const { state } = useLocation();
+  const destination = bookingReturnTo(state?.returnTo) ?? '/mi-espacio';
+  const token = getClientToken();
+  const profile = useClientProfile(token, true);
+
+  if (!token || profile.data === null) {
+    return <Navigate to="/iniciar-sesion" replace state={{ returnTo: destination }} />;
+  }
+  if (profile.data?.emailVerified) return <Navigate to={destination} replace />;
+
+  return (
+    <section className="container section verification-pending">
+      <div className="panel access-panel form-stack">
+        <span className="icon-orbit">
+          <MailCheck size={24} aria-hidden="true" />
+        </span>
+        <h1>Comprueba tu correo</h1>
+        {profile.data && <p className="muted">{profile.data.email}</p>}
+        {profile.isError && <Notice error>No se pudo comprobar el estado de tu correo.</Notice>}
+        {profile.isPending && <p role="status">Comprobando tu cuenta…</p>}
+        {profile.data && <PendingEmailVerification token={token} />}
+        <Button type="button" disabled={profile.isFetching} onClick={() => void profile.refetch()}>
+          {profile.isFetching ? 'Comprobando…' : 'Ya he verificado mi correo'}
+        </Button>
+        <Link className="inline-link" to="/mi-espacio">
+          Ir a Mi espacio
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 /** Reenvía al correo de la sesión cuando todavía está pendiente de verificar. */
 export function PendingEmailVerification({ token }: { token: string }) {

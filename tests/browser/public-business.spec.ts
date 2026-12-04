@@ -85,9 +85,10 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.route('**/api/auth/register', (route) =>
     route.fulfill({ json: { token: 'booking-test' } }),
   );
+  let emailVerified = false;
   await page.route('**/api/auth/client/me', (route) =>
     route.fulfill({
-      json: { name: 'Clara Prueba', email: 'clara@example.com', emailVerified: true },
+      json: { name: 'Clara Prueba', email: 'clara@example.com', emailVerified },
     }),
   );
   const pet = { id: 'milo', name: 'Milo', species: 'Perro', weight: 6 };
@@ -108,6 +109,10 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
   await page.getByLabel('Contraseña').fill('client-test-password');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
+  await expect(page.getByRole('heading', { name: 'Comprueba tu correo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solicitar cita' })).toHaveCount(0);
+  emailVerified = true;
   await expect(page).toHaveURL(/\/reservar\?servicio=bano-publicado$/);
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');

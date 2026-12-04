@@ -3,6 +3,10 @@ import { useNavigate } from 'react-router-dom';
 
 export const sessionKey = 'guaupelu-client-session';
 
+export function bookingReturnTo(value: unknown): string | undefined {
+  return typeof value === 'string' && /^\/reservar(?:\?[^#]*)?$/.test(value) ? value : undefined;
+}
+
 export function getClientToken() {
   return sessionStorage.getItem(sessionKey);
 }
@@ -23,12 +27,15 @@ interface ClientProfile {
 }
 
 /** Comprueba la sesión y lee los datos de la cuenta autenticada. */
-export function useClientProfile(token: string | null) {
-  return useQuery({
+export function useClientProfile(token: string | null, pollWhileUnverified = false) {
+  return useQuery<ClientProfile | null>({
     queryKey: ['client-profile', token],
     enabled: !!token,
     gcTime: 0,
     retry: false,
+    refetchInterval: pollWhileUnverified
+      ? (query) => (query.state.data?.emailVerified === false ? 4000 : false)
+      : false,
     queryFn: async ({ signal }): Promise<ClientProfile | null> => {
       const response = await fetch('/api/auth/client/me', {
         headers: { Authorization: `Bearer ${token}` },

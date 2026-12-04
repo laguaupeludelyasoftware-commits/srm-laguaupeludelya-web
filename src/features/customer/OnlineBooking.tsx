@@ -8,9 +8,9 @@ import { initialLandingCopy } from '../../data/landing-copy';
 import { addDays, bookingPrice, euros, localDate } from '../../domain/rules';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { ClientPets, useClientPets } from './ClientPets';
-import { PendingEmailVerification } from './EmailVerification';
 
 const url = '/api/auth/client/appointments';
+const verifiedClientUpcomingLimit = 5;
 const madridDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
 const madridDateTime = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Madrid',
@@ -100,11 +100,12 @@ export function OnlineBooking({
     },
   });
   const now = madridDateTime.format(new Date()).replace(' ', 'T');
-  const hasUpcomingVisit = !!visits.data?.some(
-    (visit) =>
-      (visit.status === 'CONFIRMED' || visit.status === 'PENDING') && visit.startsAt >= now,
-  );
-  const bookingBlocked = !inPersonValidated && hasUpcomingVisit;
+  const upcomingCount =
+    visits.data?.filter(
+      (visit) =>
+        (visit.status === 'CONFIRMED' || visit.status === 'PENDING') && visit.startsAt >= now,
+    ).length ?? 0;
+  const bookingBlocked = upcomingCount >= (inPersonValidated ? verifiedClientUpcomingLimit : 1);
   const pet = pets.data?.find((entry) => entry.id === petId);
   const services = business.data?.services.filter((service) =>
     pet
@@ -252,7 +253,6 @@ export function OnlineBooking({
       <h1>{showingVisits ? 'Mis citas' : 'Solicitar cita'}</h1>
       {error && <Notice error>{error}</Notice>}
       {message && <Notice>{message}</Notice>}
-      {!showingVisits && !emailVerified && <PendingEmailVerification token={token} />}
       {!showingVisits && emailVerified && (
         <>
           {!inPersonValidated && (
@@ -262,7 +262,11 @@ export function OnlineBooking({
             </Notice>
           )}
           {bookingBlocked ? (
-            <p>Ya tienes una cita futura. Puedes consultarla en la sección Mis citas.</p>
+            <p>
+              {inPersonValidated
+                ? 'Ya tienes cinco citas futuras activas. Puedes consultarlas en la sección Mis citas.'
+                : 'Ya tienes una cita futura. Puedes consultarla en la sección Mis citas.'}
+            </p>
           ) : (
             <>
               {pets.isPending && <p role="status">Cargando tus mascotas…</p>}
