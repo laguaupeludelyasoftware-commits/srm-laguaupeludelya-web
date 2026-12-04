@@ -16,11 +16,14 @@ export async function ownerRequest(path: string, options: RequestInit = {}) {
   const response = await fetch(path, { ...options, headers });
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    throw new Error(
-      detail?.message ||
-        (response.status === 409
-          ? 'El hueco ya no está disponible. Selecciona otro horario.'
-          : 'No se pudo completar la operación.'),
+    throw Object.assign(
+      new Error(
+        detail?.message ||
+          (response.status === 409
+            ? 'El hueco ya no está disponible. Selecciona otro horario.'
+            : 'No se pudo completar la operación.'),
+      ),
+      { status: response.status },
     );
   }
   return response;

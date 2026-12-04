@@ -84,8 +84,9 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   });
   await page.goto('/gestion');
   await page.getByRole('button', { name: 'Nueva cita' }).click();
-  await page.getByRole('button', { name: 'Nueva ficha presencial' }).click();
+  await page.getByRole('button', { name: 'Nueva ficha de cliente' }).click();
   await page.getByLabel('Nombre del cliente').fill('Ana Pérez');
+  await page.getByLabel('Correo electrónico del cliente').fill('ana@example.com');
   await page.getByLabel('Teléfono de contacto (opcional)').fill('600123456');
   await page.getByLabel('¿Cómo se llama?').fill('Lúa');
   await page.getByLabel('Peso aproximado (kg)').fill('12');
@@ -113,7 +114,14 @@ test('da de alta un cliente y su mascota desde el directorio', async ({ page }) 
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/public/business', (route) => route.fulfill({ json: { services: [] } }));
-  const client = { id: 'onsite', name: 'Ana', email: null, hasAccount: false, phone: '' };
+  const client = {
+    id: 'onsite',
+    name: 'Ana',
+    email: 'ana@example.com',
+    hasAccount: true,
+    phone: '',
+    inPersonValidated: true,
+  };
   const pet = {
     id: 'lua',
     name: 'Lua',
@@ -130,6 +138,7 @@ test('da de alta un cliente y su mascota desde el directorio', async ({ page }) 
     expect(route.request().method()).toBe('POST');
     expect(route.request().postDataJSON()).toMatchObject({
       name: client.name,
+      email: client.email,
       phone: '',
       pet: { name: pet.name, weight: pet.weight },
     });
@@ -147,6 +156,7 @@ test('da de alta un cliente y su mascota desde el directorio', async ({ page }) 
   await page.getByRole('button', { name: 'Nuevo cliente' }).click();
   const form = page.getByRole('dialog', { name: 'Nuevo cliente' });
   await form.getByLabel('Nombre del cliente').fill(client.name);
+  await form.getByLabel('Correo electrónico del cliente').fill(client.email);
   await form.getByLabel(/se llama/).fill(pet.name);
   await form.getByLabel('Peso aproximado (kg)').fill(String(pet.weight));
   await form.getByLabel('Raza', { exact: true }).fill('Mestizo');

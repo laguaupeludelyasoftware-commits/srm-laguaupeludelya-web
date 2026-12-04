@@ -1,5 +1,38 @@
 import { expect, test } from '@playwright/test';
 
+test('establece la primera contraseña y entra en la cuenta creada en peluquería', async ({
+  page,
+}) => {
+  const email = 'ana@example.com';
+  const password = 'first-password';
+  await page.route('**/api/auth/client/access', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ email });
+    return route.fulfill({ json: { requiresCode: true } });
+  });
+  await page.route('**/api/auth/client/activate', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ email, password, code: '123456' });
+    return route.fulfill({ json: { token: 'activated-client' } });
+  });
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({ json: { name: 'Ana', email, emailVerified: false, inPersonValidated: true } }),
+  );
+  await page.route('**/api/auth/client/pets', (route) =>
+    route.fulfill({ json: [{ id: 'lua', name: 'Lúa', species: 'Perro', weight: 12 }] }),
+  );
+  await page.goto('/iniciar-sesion');
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByLabel('Correo electrónico')).toHaveCount(0);
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Código de activación').fill('123456');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Guardar contraseña y entrar' }).click();
+  await expect(page).toHaveURL(/\/mi-espacio$/);
+  await expect(page.getByRole('heading', { name: 'Lúa' })).toBeVisible();
+});
+
 test('añade la primera mascota y reserva un hueco libre con el correo pendiente', async ({
   page,
 }) => {
@@ -141,6 +174,9 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await page.route('**/api/auth/client/login', (route) =>
     route.fulfill({ json: { token: 'client-test' } }),
   );
+  await page.route('**/api/auth/client/access', (route) =>
+    route.fulfill({ json: { requiresInitialPassword: false } }),
+  );
   await page.route('**/api/auth/client/me', (route) => {
     expect(route.request().headers().authorization).toBe('Bearer client-test');
     return route.fulfill({
@@ -189,6 +225,7 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await expect(page).toHaveURL(/\/iniciar-sesion$/);
   await expect(accountMenu).toHaveCount(0);
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Contraseña').fill('client-test-password');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('heading', { name: 'Hola, Clara Prueba' })).toBeVisible();

@@ -51,6 +51,7 @@ export function InlineBookingProfile({
               ? pet
               : {
                   name: String(data.get('clientName')).trim(),
+                  email: String(data.get('clientEmail')).trim(),
                   phone: String(data.get('clientPhone')).trim(),
                   pet,
                 },
@@ -63,8 +64,12 @@ export function InlineBookingProfile({
         const created: { client: BookingClient; pet: BookingPet } = await response.json();
         onSaved(created.pet, created.client);
       }
-    } catch {
-      setError('No se pudo guardar la ficha. Revisa el nombre y los datos de la mascota.');
+    } catch (failure) {
+      setError(
+        failure instanceof Error && 'status' in failure && failure.status === 409
+          ? 'Ya hay una ficha con ese correo. Selecciona la ficha existente.'
+          : 'No se pudo guardar la ficha. Revisa los datos del cliente y la mascota.',
+      );
     } finally {
       setSaving(false);
     }
@@ -75,10 +80,18 @@ export function InlineBookingProfile({
       <fieldset className="form-stack" disabled={saving}>
         {!clientId && (
           <>
-            <legend>Nueva ficha presencial</legend>
-            <p>La ficha se guardará en el directorio sin crear una cuenta web.</p>
+            <legend>Nueva ficha de cliente</legend>
             <Field label="Nombre del cliente" htmlFor="inline-client-name">
               <input id="inline-client-name" name="clientName" maxLength={100} required />
+            </Field>
+            <Field label="Correo electrónico del cliente" htmlFor="inline-client-email">
+              <input
+                id="inline-client-email"
+                name="clientEmail"
+                type="email"
+                maxLength={254}
+                required
+              />
             </Field>
             <Field label="Teléfono de contacto (opcional)" htmlFor="inline-client-phone">
               <input id="inline-client-phone" name="clientPhone" type="tel" maxLength={32} />

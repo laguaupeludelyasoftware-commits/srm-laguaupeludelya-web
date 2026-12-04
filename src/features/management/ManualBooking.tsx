@@ -209,7 +209,7 @@ export function ManualBooking({
                 setAdding('client');
               }}
             >
-              Nueva ficha presencial
+              Nueva ficha de cliente
             </Button>
             <Field label="Mascota" htmlFor="booking-pet">
               <SelectField

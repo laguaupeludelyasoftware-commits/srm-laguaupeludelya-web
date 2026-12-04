@@ -17,28 +17,52 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
       : '/mi-espacio';
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'email' | 'password' | 'code' | 'activate'>('email');
+  const [activationCode, setActivationCode] = useState('');
+  const settingPassword = register || step === 'activate';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const password = String(data.get('password'));
-    if (register && new TextEncoder().encode(password).length > 72) {
+    if (!register && step === 'code') {
+      setActivationCode(String(data.get('code')));
+      setError('');
+      setStep('activate');
+      return;
+    }
+    const submittedEmail = register || step === 'email' ? String(data.get('email')).trim() : email;
+    const password = String(data.get('password') ?? '');
+    if (settingPassword && new TextEncoder().encode(password).length > 72) {
       setError('La contraseña supera el límite de 72 bytes.');
       return;
     }
     setPending(true);
     setError('');
     try {
-      const response = await fetch(register ? '/api/auth/register' : '/api/auth/client/login', {
+      const emailStep = !register && step === 'email';
+      const endpoint = register
+        ? '/api/auth/register'
+        : `/api/auth/client/${emailStep ? 'access' : step === 'activate' ? 'activate' : 'login'}`;
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: register ? String(data.get('name')).trim() : undefined,
-          email: String(data.get('email')).trim(),
-          password,
+          email: submittedEmail,
+          password: emailStep ? undefined : password,
+          code: step === 'activate' && activationCode ? activationCode : undefined,
         }),
       });
       if (!response.ok) {
+        if (step === 'activate' && response.status === 422) {
+          setActivationCode('');
+          setStep('code');
+          setError(
+            'El código no es válido o ha caducado. Revísalo o vuelve al correo para solicitar otro.',
+          );
+          return;
+        }
         const errors: Record<number, string> = register
           ? {
               400: 'Revisa el nombre, el correo y la contraseña.',
@@ -46,13 +70,31 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
               403: 'El registro de clientes está cerrado en este momento.',
               409: 'Ya hay una cuenta con ese correo. Puedes iniciar sesión.',
             }
-          : { 401: 'El correo o la contraseña no son correctos.' };
+          : {
+              400: 'Revisa el correo y la contraseña.',
+              401: 'El correo o la contraseña no son correctos.',
+              409: 'Vuelve al paso del correo para continuar.',
+              503: 'No se pudo enviar el código. Vuelve a intentarlo en unos instantes.',
+            };
         setError(
           errors[response.status] ?? 'No se pudo completar la solicitud. Vuelve a intentarlo.',
         );
         return;
       }
-      const { token } = await response.json();
+      const result = await response.json();
+      if (emailStep) {
+        setEmail(submittedEmail);
+        setActivationCode('');
+        setStep(
+          result.requiresCode === true
+            ? 'code'
+            : result.requiresInitialPassword === true
+              ? 'activate'
+              : 'password',
+        );
+        return;
+      }
+      const { token } = result;
       if (typeof token !== 'string' || !token) throw new Error();
       sessionStorage.setItem(sessionKey, token);
       navigate(destination, { replace: true });
@@ -71,41 +113,95 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
         <p>Accede a tu cuenta de cliente de la peluquería.</p>
       </div>
       <div className="panel access-panel">
-        <h2>{register ? 'Crear cuenta' : 'Iniciar sesión'}</h2>
+        <h2>
+          {register
+            ? 'Crear cuenta'
+            : step === 'activate'
+              ? 'Establece tu contraseña'
+              : step === 'code'
+                ? 'Comprueba tu correo'
+                : 'Iniciar sesión'}
+        </h2>
         <form className="form-stack" onSubmit={submit}>
           {register && (
             <Field label="Tu nombre" htmlFor="client-name">
               <input id="client-name" name="name" autoComplete="name" maxLength={100} required />
             </Field>
           )}
-          <Field label="Correo electrónico" htmlFor="client-email">
-            <input
-              id="client-email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              maxLength={254}
-              required
-            />
-          </Field>
-          <Field
-            label="Contraseña"
-            htmlFor="client-password"
-            hint={register ? 'Al menos 8 caracteres.' : undefined}
-          >
-            <input
-              id="client-password"
-              name="password"
-              type="password"
-              autoComplete={register ? 'new-password' : 'current-password'}
-              minLength={register ? 8 : undefined}
-              required
-            />
-          </Field>
+          {(register || step === 'email') && (
+            <Field label="Correo electrónico" htmlFor="client-email">
+              <input
+                id="client-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                maxLength={254}
+                defaultValue={email}
+                required
+              />
+            </Field>
+          )}
+          {!register && step !== 'email' && <p className="muted">{email}</p>}
+          {!register && step === 'code' && (
+            <Field
+              label="Código de activación"
+              htmlFor="client-activation-code"
+              hint="Introduce los seis dígitos que te enviamos por correo."
+            >
+              <input
+                id="client-activation-code"
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoFocus
+                required
+              />
+            </Field>
+          )}
+          {(register || step === 'password' || step === 'activate') && (
+            <Field
+              label="Contraseña"
+              htmlFor="client-password"
+              hint={settingPassword ? 'Al menos 8 caracteres.' : undefined}
+            >
+              <input
+                id="client-password"
+                name="password"
+                type="password"
+                autoComplete={settingPassword ? 'new-password' : 'current-password'}
+                minLength={settingPassword ? 8 : undefined}
+                autoFocus={!register}
+                required
+              />
+            </Field>
+          )}
           {error && <Notice error>{error}</Notice>}
           <Button type="submit" disabled={pending}>
-            {pending ? 'Un momento…' : register ? 'Crear cuenta' : 'Entrar'}
+            {pending
+              ? 'Un momento…'
+              : register
+                ? 'Crear cuenta'
+                : step === 'email' || step === 'code'
+                  ? 'Continuar'
+                  : step === 'activate'
+                    ? 'Guardar contraseña y entrar'
+                    : 'Entrar'}
           </Button>
+          {!register && step !== 'email' && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                setError('');
+                setStep('email');
+              }}
+            >
+              {step === 'code' ? 'Volver al correo' : 'Cambiar correo'}
+            </Button>
+          )}
         </form>
         <Link
           className="inline-link"
