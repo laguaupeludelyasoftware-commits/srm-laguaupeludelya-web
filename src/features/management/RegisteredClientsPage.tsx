@@ -289,48 +289,59 @@ export function RegisteredClientsPage() {
               </EmptyState>
             )}
             <div className="catalog-grid">
-              {clients.data?.items.map((client) => (
-                <article className="panel catalog-card client-directory-card" key={client.id}>
-                  <h2 className="client-card-heading">
-                    <UserRound aria-hidden="true" />
-                    {clientLabel(client.name, client.alias)}
-                  </h2>
-                  <div className="client-card-contact">
-                    {client.email && (
-                      <p>
-                        <Mail aria-hidden="true" />{' '}
-                        <span>
-                          {client.email}{' '}
-                          <small>
-                            {client.emailVerified
-                              ? 'Correo verificado'
-                              : 'Correo pendiente de verificar'}
-                          </small>
-                        </span>
-                      </p>
-                    )}
-                    {client.phone && (
-                      <p>
-                        <Phone aria-hidden="true" /> {client.phone}
-                      </p>
-                    )}
-                  </div>
-                  <div className="client-card-status">
-                    <span className={`badge ${client.inPersonValidated ? 'badge-attended' : ''}`}>
-                      {client.hasAccount === false
-                        ? 'Sin cuenta web'
-                        : client.inPersonValidated
-                          ? 'Cuenta validada'
-                          : 'Pendiente de validación presencial'}
-                    </span>
-                  </div>
-                  <Button asChild variant="outline">
-                    <Link to={`?cliente=${encodeURIComponent(client.id)}`}>
-                      Ver ficha de {clientLabel(client.name, client.alias)}
-                    </Link>
-                  </Button>
-                </article>
-              ))}
+              {clients.data?.items.map((client) => {
+                const alias = client.alias?.trim();
+                const hasAlias = Boolean(alias && alias !== client.name);
+                const displayName = hasAlias ? alias : client.name;
+                return (
+                  <article className="panel catalog-card client-directory-card" key={client.id}>
+                    <header className="client-directory-card-header">
+                      <h2>{displayName}</h2>
+                      {hasAlias && <span className="badge client-alias-badge">Alias</span>}
+                    </header>
+                    <div className="client-card-contact">
+                      {hasAlias && (
+                        <p>
+                          <UserRound aria-hidden="true" />
+                          <span>Nombre: {client.name}</span>
+                        </p>
+                      )}
+                      {client.email && (
+                        <p>
+                          <Mail aria-hidden="true" />{' '}
+                          <span>
+                            {client.email}{' '}
+                            <small>
+                              {client.emailVerified
+                                ? 'Correo verificado'
+                                : 'Correo pendiente de verificar'}
+                            </small>
+                          </span>
+                        </p>
+                      )}
+                      {client.phone && (
+                        <p>
+                          <Phone aria-hidden="true" /> {client.phone}
+                        </p>
+                      )}
+                    </div>
+                    <div className="client-card-status">
+                      <span className={`badge ${client.inPersonValidated ? 'badge-attended' : ''}`}>
+                        {client.hasAccount === false
+                          ? 'Sin cuenta web'
+                          : client.inPersonValidated
+                            ? 'Cuenta validada'
+                            : 'Pendiente de validación presencial'}
+                      </span>
+                    </div>
+                    <Button asChild variant="outline">
+                      <Link to={`?cliente=${encodeURIComponent(client.id)}`}>
+                        Ver ficha de {displayName}
+                      </Link>
+                    </Button>
+                  </article>
+                );
+              })}
             </div>
             {clients.data && (
               <ManagementPagination

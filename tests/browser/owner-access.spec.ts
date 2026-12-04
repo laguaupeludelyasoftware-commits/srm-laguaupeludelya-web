@@ -341,6 +341,10 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   });
   await page.goto('/gestion/clientes');
   await expect(page.getByRole('link', { name: 'Ver ficha de Ana' })).toBeVisible();
+  const anaCard = page
+    .getByRole('article')
+    .filter({ has: page.getByRole('heading', { name: 'Ana', exact: true }) });
+  await expect(anaCard.getByText('Alias', { exact: true })).toHaveCount(0);
   if ((page.viewportSize()?.width ?? 0) <= 580) {
     const navigation = page.getByRole('navigation', { name: 'Gestión', exact: true });
     const layout = await navigation.evaluate((nav) => ({
@@ -363,12 +367,18 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await topPagination.getByRole('button', { name: 'Siguiente' }).click();
   await expect(topPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
   await expect(bottomPagination.getByText('Página 2 de 2 · 2 clientes')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ver ficha de Bea de Luna (Bea)' })).toBeVisible();
+  const beaCard = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: 'Bea de Luna', exact: true }),
+  });
+  await expect(beaCard.locator('header').getByText('Alias', { exact: true })).toBeVisible();
+  await expect(beaCard.locator('.client-card-contact').getByText('Nombre: Bea')).toBeVisible();
+  const beaLink = beaCard.getByRole('link', { name: 'Ver ficha de Bea de Luna', exact: true });
+  await expect(beaLink).toBeVisible();
   await page.getByLabel('Buscar por nombre, alias, teléfono o correo').fill('de Luna');
   await expect(topPagination.getByText('Página 1 de 1 · 1 cliente')).toBeVisible();
   await expect(bottomPagination.getByRole('button', { name: 'Anterior' })).toBeDisabled();
   await expect(bottomPagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-  await page.getByRole('link', { name: 'Ver ficha de Bea de Luna (Bea)' }).click();
+  await beaLink.click();
   await expect(page.getByRole('heading', { name: 'Bea de Luna (Bea)', exact: true })).toBeVisible();
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue('Bea');
   await expect(page.getByLabel('Alias interno')).toHaveValue('Bea de Luna');

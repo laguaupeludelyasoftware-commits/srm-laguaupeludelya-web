@@ -2455,6 +2455,22 @@ td > small {
   background: #edf1e9;
   color: var(--green-dark);
 }
+.client-directory-card-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.client-directory-card-header h2 {
+  min-width: 0;
+  margin: 0;
+}
+.client-alias-badge {
+  background: #ede6f5;
+  color: #604675;
+}
 .client-card-contact p {
   display: flex;
   align-items: baseline;
@@ -2472,8 +2488,7 @@ td > small {
   color: var(--muted);
 }
 .client-card-status {
-  padding-block: 10px;
-  border-top: 1px solid var(--line);
+  padding-bottom: 10px;
 }
 .client-card-status .badge {
   white-space: normal;
