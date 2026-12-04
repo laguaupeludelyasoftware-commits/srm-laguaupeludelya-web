@@ -253,8 +253,23 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
     .getByRole('link', { name: 'Contraseña' })
     .click();
   await expect(page).toHaveURL(/\/gestion\/contrasena$/);
+  const form = page.locator('.password-form');
+  const fields = form.locator('input');
+  const activeStep = form.locator('[aria-current="step"]');
+  const continueButton = form.getByRole('button', { name: 'Continuar' });
+  await expect(fields).toHaveCount(1);
+  await expect(activeStep).toContainText('Actual');
   await page.getByLabel('Contraseña actual').fill('previous-password');
+  await continueButton.click();
+  await expect(fields).toHaveCount(1);
+  await expect(activeStep).toContainText('Nueva');
+  await form.getByRole('button', { name: 'Atrás' }).click();
+  await expect(page.getByLabel('Contraseña actual')).toHaveValue('previous-password');
+  await continueButton.click();
   await page.getByLabel('Nueva contraseña', { exact: true }).fill('replacement-password');
+  await continueButton.click();
+  await expect(fields).toHaveCount(1);
+  await expect(activeStep).toContainText('Confirmación');
   await page.getByLabel('Repite la nueva contraseña').fill('different-password');
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByText('Las contraseñas nuevas no coinciden.')).toBeVisible();
@@ -264,8 +279,8 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByText('Contraseña actualizada.')).toBeVisible();
   await expect(page.getByLabel('Contraseña actual')).toBeEmpty();
-  await expect(page.getByLabel('Nueva contraseña', { exact: true })).toBeEmpty();
-  await expect(page.getByLabel('Repite la nueva contraseña')).toBeEmpty();
+  await expect(fields).toHaveCount(1);
+  await expect(activeStep).toContainText('Actual');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

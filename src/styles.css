@@ -2925,27 +2925,59 @@ td > small {
 [data-settings-section='password'] > .settings-section {
   width: min(100%, 34rem);
 }
-.password-form,
-.password-fields,
-.password-new-fields,
-.password-actions {
+.password-form {
   display: grid;
-  gap: 16px;
+  gap: 20px;
+}
+.password-fields {
   min-width: 0;
 }
-.password-new-fields {
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+.password-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.password-steps li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 2px solid var(--line);
+  color: #53614c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.password-step-number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e8eddf;
+}
+.password-steps [aria-current='step'] {
+  border-color: #536a45;
+  border-radius: 8px 8px 0 0;
+  background: #f0f3ea;
+}
+.password-steps [aria-current='step'] .password-step-number {
+  background: #536a45;
+  color: white;
+}
+.password-steps [data-complete] {
+  border-color: #a4b498;
 }
 .password-actions {
-  margin-top: 4px;
-}
-.password-actions > .button {
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 @media (max-width: 640px) {
-  .password-actions > .button {
-    justify-self: stretch;
+  .password-actions > [type='submit'] {
+    flex: 1;
   }
 }
 .schedule-overview-list {
