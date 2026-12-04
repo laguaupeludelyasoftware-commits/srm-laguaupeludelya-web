@@ -87,7 +87,7 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   );
   await page.route('**/api/auth/client/me', (route) =>
     route.fulfill({
-      json: { name: 'Clara Prueba', email: 'clara@example.com', emailVerified: false },
+      json: { name: 'Clara Prueba', email: 'clara@example.com', emailVerified: true },
     }),
   );
   const pet = { id: 'milo', name: 'Milo', species: 'Perro', weight: 6 };

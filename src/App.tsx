@@ -14,6 +14,11 @@ const LandingPage = lazy(() =>
 const ClientAccess = lazy(() =>
   import('./features/customer/ClientAccount').then((m) => ({ default: m.ClientAccess })),
 );
+const EmailVerification = lazy(() =>
+  import('./features/customer/EmailVerification').then((m) => ({
+    default: m.EmailVerification,
+  })),
+);
 const ClientAccount = lazy(() =>
   import('./features/customer/ClientAccount').then((m) => ({ default: m.ClientAccount })),
 );
@@ -75,6 +80,7 @@ export function App() {
                   <Route index element={<LandingPage />} />
                   <Route path="registro" element={<ClientAccess key="register" register />} />
                   <Route path="iniciar-sesion" element={<ClientAccess key="login" />} />
+                  <Route path="verificar-correo" element={<EmailVerification />} />
                   <Route path="mi-espacio" element={<ClientAccount />} />
                   <Route path="reservar" element={<ClientBooking />} />
                   <Route

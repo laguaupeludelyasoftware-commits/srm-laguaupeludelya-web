@@ -1,5 +1,38 @@
 import { expect, test } from '@playwright/test';
 
+test('confirma el correo desde el enlace y desbloquea la reserva', async ({ page }) => {
+  let verified = false;
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({
+      json: {
+        name: 'Clara',
+        email: 'clara@example.com',
+        emailVerified: verified,
+        inPersonValidated: false,
+      },
+    }),
+  );
+  await page.route('**/api/public/business', (route) => route.fulfill({ json: { services: [] } }));
+  await page.route('**/api/auth/client/pets', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/auth/client/appointments', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/auth/client/email/verify', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ token: 'verification-token' });
+    verified = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/reservar');
+  await expect(
+    page.getByText('Abre el enlace que te enviamos por correo para poder solicitar una cita.'),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Añade tu primera mascota' })).toHaveCount(0);
+  await page.goto('/verificar-correo?token=verification-token');
+  await expect(page.getByRole('heading', { name: 'Correo verificado' })).toBeVisible();
+  await expect(page).toHaveURL(/\/verificar-correo$/);
+  await page.getByRole('link', { name: 'Solicitar cita' }).click();
+  await expect(page.getByRole('heading', { name: 'Añade tu primera mascota' })).toBeVisible();
+});
+
 test('establece la primera contraseña y entra en la cuenta creada en peluquería', async ({
   page,
 }) => {
@@ -33,7 +66,7 @@ test('establece la primera contraseña y entra en la cuenta creada en peluquerí
   await expect(page.getByRole('heading', { name: 'Lúa' })).toBeVisible();
 });
 
-test('añade la primera mascota y reserva un hueco libre con el correo pendiente', async ({
+test('añade la primera mascota y reserva un hueco libre con el correo verificado', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2027-01-11T09:00:00+01:00'));
@@ -43,7 +76,7 @@ test('añade la primera mascota y reserva un hueco libre con el correo pendiente
       json: {
         name: 'Clara',
         email: 'clara@example.test',
-        emailVerified: false,
+        emailVerified: true,
         inPersonValidated: false,
       },
     }),

@@ -5,6 +5,7 @@ import { getClientToken, sessionKey, useClientLogout, useClientProfile } from '.
 import { ClientPets } from './ClientPets';
 import { OnlineBooking } from './OnlineBooking';
 import { ReminderPreference } from './ReminderPreference';
+import { PendingEmailVerification } from './EmailVerification';
 
 /** Registro y entrada de clientes mediante correo y contraseña. */
 export function ClientAccess({ register = false }: { register?: boolean }) {
@@ -69,6 +70,7 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
               401: 'El registro de clientes está cerrado en este momento.',
               403: 'El registro de clientes está cerrado en este momento.',
               409: 'Ya hay una cuenta con ese correo. Puedes iniciar sesión.',
+              503: 'No se pudo enviar el enlace de verificación. Vuelve a intentarlo.',
             }
           : {
               400: 'Revisa el correo y la contraseña.',
@@ -248,6 +250,7 @@ export function ClientAccount() {
                 ? 'Correo verificado.'
                 : 'Verificación de correo pendiente.'}
             </p>
+            {!profile.data.emailVerified && <PendingEmailVerification token={token} />}
             <Button onClick={logout}>Cerrar sesión</Button>
           </div>
           <div id="mascotas" className="client-account-anchor">
@@ -289,7 +292,11 @@ export function ClientBooking() {
         </>
       )}
       {profile.isSuccess && profile.data && (
-        <OnlineBooking token={token} inPersonValidated={profile.data.inPersonValidated} />
+        <OnlineBooking
+          token={token}
+          inPersonValidated={profile.data.inPersonValidated}
+          emailVerified={profile.data.emailVerified}
+        />
       )}
     </section>
   );

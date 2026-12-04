@@ -8,6 +8,7 @@ import { initialLandingCopy } from '../../data/landing-copy';
 import { addDays, bookingPrice, euros, localDate } from '../../domain/rules';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { ClientPets, useClientPets } from './ClientPets';
+import { PendingEmailVerification } from './EmailVerification';
 
 const url = '/api/auth/client/appointments';
 const madridDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
@@ -55,9 +56,11 @@ const visitLabels: Record<Exclude<Visit['status'], 'REJECTED'>, string> = {
 export function OnlineBooking({
   token,
   inPersonValidated,
+  emailVerified,
 }: {
   token: string;
   inPersonValidated: boolean;
+  emailVerified: boolean;
 }) {
   const [params, setParams] = useSearchParams();
   const showingVisits = params.get('seccion') === 'citas';
@@ -115,7 +118,7 @@ export function OnlineBooking({
       (service) =>
         service.species.includes(pet.species) && bookingModeFor(service, pet.species) === 'CONTACT',
     );
-  const canQuote = !!(pet && selected);
+  const canQuote = emailVerified && !!(pet && selected);
   const quote = useBookingQuote(
     url,
     token,
@@ -183,6 +186,7 @@ export function OnlineBooking({
               }),
             }),
       });
+      if (result.status === 428) throw new Error('Verifica tu correo antes de reservar.');
       if (result.status === 403) throw new Error('Contacta con Nazaret para revisar tu cuenta.');
       if (result.status === 409)
         throw new Error('La cita o el hueco ya no están disponibles. Revisa tus citas.');
@@ -248,7 +252,8 @@ export function OnlineBooking({
       <h1>{showingVisits ? 'Mis citas' : 'Solicitar cita'}</h1>
       {error && <Notice error>{error}</Notice>}
       {message && <Notice>{message}</Notice>}
-      {!showingVisits && (
+      {!showingVisits && !emailVerified && <PendingEmailVerification token={token} />}
+      {!showingVisits && emailVerified && (
         <>
           {!inPersonValidated && (
             <Notice>
