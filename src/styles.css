@@ -2980,6 +2980,41 @@ td > small {
     flex: 1;
   }
 }
+@media (min-width: 1280px) {
+  [data-settings-section='password'] > .settings-section {
+    width: 100%;
+  }
+  .password-form {
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+    align-items: start;
+    column-gap: clamp(24px, 4vw, 56px);
+  }
+  .password-steps {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    grid-template-columns: 1fr;
+  }
+  .password-steps li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 0;
+    border-inline-start: 2px solid var(--line);
+    font-size: 0.875rem;
+  }
+  .password-steps [aria-current='step'] {
+    border-radius: 0 8px 8px 0;
+  }
+  .password-fields,
+  .password-form > .notice,
+  .password-actions {
+    grid-column: 2;
+  }
+  .password-actions {
+    justify-content: flex-end;
+  }
+}
 .schedule-overview-list {
   display: grid;
 }

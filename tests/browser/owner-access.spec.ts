@@ -259,6 +259,19 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
   const continueButton = form.getByRole('button', { name: 'Continuar' });
   await expect(fields).toHaveCount(1);
   await expect(activeStep).toContainText('Actual');
+  const { stepsBesideField, fillsPanel } = await form.evaluate((element) => {
+    const steps = element.querySelector('.password-steps')!.getBoundingClientRect();
+    const field = element.querySelector('input')!.getBoundingClientRect();
+    const panel = element.closest('.settings-section')!.getBoundingClientRect();
+    const container = element.closest('.management-stack')!.getBoundingClientRect();
+    return {
+      stepsBesideField: steps.right < field.left,
+      fillsPanel: Math.abs(panel.width - container.width) < 1,
+    };
+  });
+  const desktop = page.viewportSize()!.width >= 1280;
+  expect(stepsBesideField).toBe(desktop);
+  if (desktop) expect(fillsPanel).toBe(true);
   await page.getByLabel('Contraseña actual').fill('previous-password');
   await continueButton.click();
   await expect(fields).toHaveCount(1);
