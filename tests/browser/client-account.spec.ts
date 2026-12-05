@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+test('desactiva el reenvío hasta que transcurre la espera indicada por el servidor', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
+  let attempts = 0;
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({ json: { name: 'Clara', email: 'clara@example.test', emailVerified: false } }),
+  );
+  await page.route('**/api/auth/client/email/resend', (route) => {
+    attempts++;
+    return route.fulfill({ status: 429, headers: { 'Retry-After': '180' } });
+  });
+  await page.goto('/verificar-correo/pendiente');
+  await page.getByRole('button', { name: 'Reenviar enlace' }).click();
+  await expect(page.getByRole('button', { name: /Reenviar en/ })).toBeDisabled();
+  await page.clock.fastForward(181_000);
+  await expect(page.getByRole('button', { name: 'Reenviar enlace' })).toBeEnabled();
+  expect(attempts).toBe(1);
+});
+
 test('confirma el correo desde el enlace y desbloquea la reserva', async ({ page }) => {
   let verified = false;
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));

@@ -38,7 +38,12 @@ export function EmailVerificationPending() {
         )}
         {profile.isError && <Notice error>No se pudo comprobar el estado de tu correo.</Notice>}
         {profile.isPending && <p role="status">Comprobando tu cuenta…</p>}
-        {profile.data && <PendingEmailVerification token={token} />}
+        {profile.data && (
+          <PendingEmailVerification
+            token={token}
+            availableAt={profile.data.verificationResendAvailableAt}
+          />
+        )}
         <Button type="button" disabled={profile.isFetching} onClick={() => void profile.refetch()}>
           {profile.isFetching ? 'Comprobando…' : 'Ya he verificado mi correo'}
         </Button>
@@ -51,8 +56,29 @@ export function EmailVerificationPending() {
 }
 
 /** Reenvía al correo de la sesión cuando todavía está pendiente de verificar. */
-export function PendingEmailVerification({ token }: { token: string }) {
+export function PendingEmailVerification({
+  token,
+  availableAt,
+}: {
+  token: string;
+  availableAt?: string | null;
+}) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<'idle' | 'pending' | 'sent' | 'error'>('idle');
+  const [nextSendAt, setNextSendAt] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const deadline = Math.max(Date.parse(availableAt ?? '') || 0, nextSendAt);
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+
+  useEffect(() => {
+    if (deadline <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= deadline) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
 
   async function resend() {
     setStatus('pending');
@@ -61,7 +87,16 @@ export function PendingEmailVerification({ token }: { token: string }) {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
-      setStatus(response.ok ? 'sent' : 'error');
+      if (response.ok || response.status === 429) {
+        const wait = Number(response.headers.get('Retry-After'));
+        const answeredAt = Date.now();
+        if (Number.isFinite(wait) && wait > 0) setNextSendAt(answeredAt + wait * 1000);
+        setNow(answeredAt);
+        setStatus(response.ok ? 'sent' : 'idle');
+        void queryClient.invalidateQueries({ queryKey: ['client-profile', token] });
+      } else {
+        setStatus('error');
+      }
     } catch {
       setStatus('error');
     }
@@ -71,10 +106,7 @@ export function PendingEmailVerification({ token }: { token: string }) {
     <div className="form-stack">
       <Notice>Abre el enlace que te enviamos por correo para poder solicitar una cita.</Notice>
       {status === 'sent' && (
-        <Notice>
-          Revisa tu bandeja de entrada. Si pediste un enlace hace menos de un minuto, usa el último
-          que recibiste.
-        </Notice>
+        <Notice>Te hemos enviado un nuevo enlace. Revisa tu bandeja de entrada.</Notice>
       )}
       {status === 'error' && (
         <Notice error>No se pudo reenviar el enlace. Vuelve a intentarlo.</Notice>
@@ -82,10 +114,14 @@ export function PendingEmailVerification({ token }: { token: string }) {
       <Button
         type="button"
         variant="outline"
-        disabled={status === 'pending'}
+        disabled={status === 'pending' || remaining > 0}
         onClick={() => void resend()}
       >
-        {status === 'pending' ? 'Enviando…' : 'Reenviar enlace'}
+        {status === 'pending'
+          ? 'Enviando…'
+          : remaining > 0
+            ? `Reenviar en ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+            : 'Reenviar enlace'}
       </Button>
     </div>
   );

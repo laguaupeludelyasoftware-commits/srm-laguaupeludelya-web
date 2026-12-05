@@ -26,6 +26,7 @@ interface ClientProfile {
   email: string;
   emailVerified: boolean;
   inPersonValidated: boolean;
+  verificationResendAvailableAt?: string | null;
 }
 
 /** Comprueba la sesión y lee los datos de la cuenta autenticada. */

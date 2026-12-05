@@ -376,7 +376,12 @@ export function ClientAccount() {
                 ? 'Correo verificado.'
                 : 'Verificación de correo pendiente.'}
             </p>
-            {!profile.data.emailVerified && <PendingEmailVerification token={token} />}
+            {!profile.data.emailVerified && (
+              <PendingEmailVerification
+                token={token}
+                availableAt={profile.data.verificationResendAvailableAt}
+              />
+            )}
             {profile.data.emailVerified && booking && (
               <Button asChild>
                 <Link to={booking}>Continuar con mi reserva</Link>
