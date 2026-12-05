@@ -1,5 +1,50 @@
 import { expect, test } from '@playwright/test';
 
+test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => {
+  const dog = {
+    id: 'milo',
+    name: 'Milo',
+    species: 'Perro',
+    breed: 'Mestizo',
+    weight: 6,
+    coat: 'Corto',
+    activeAppointment: true,
+  };
+  const cat = {
+    id: 'nube',
+    name: 'Nube',
+    species: 'Gato',
+    breed: 'Europeo',
+    weight: 4,
+    coat: 'Corto',
+  };
+  let pets = [dog, cat];
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({ json: { name: 'Clara', email: 'clara@example.test', emailVerified: true } }),
+  );
+  await page.route('**/api/auth/client/pets', (route) => route.fulfill({ json: pets }));
+  await page.route('**/api/auth/client/pets/nube', (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    pets = [dog];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/auth/client/whatsapp-reminders', (route) =>
+    route.fulfill({ json: { phone: '', optedIn: false } }),
+  );
+  await page.goto('/mi-espacio');
+  await expect(page.getByRole('link', { name: 'Solicitar cita' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Editar a Milo' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Eliminar a Milo' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Editar a Nube' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Eliminar a Nube' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar mascota' }).click();
+  await expect(page.getByText('Mascota eliminada.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nube' })).toHaveCount(0);
+});
+
 test('desactiva el reenvío hasta que transcurre la espera indicada por el servidor', async ({
   page,
 }) => {
@@ -271,9 +316,11 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
   await page.getByRole('link', { name: 'Ir a Mi espacio' }).click();
   await expect(page.getByRole('heading', { name: 'Hola, Clara Prueba' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Mi perfil' })).toBeVisible();
+  await expect(page.locator('.client-profile-welcome').getByText('Mi perfil')).toBeVisible();
   await expect(page.getByText('Correo electrónico: clara@example.com')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mis mascotas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mis citas', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toBeVisible();
   await expect(page.getByText('Verificación de correo pendiente.')).toBeVisible();
   await accountMenu.click();
   const accountLinks = page.getByRole('navigation', { name: 'Mi cuenta', exact: true });
@@ -297,6 +344,7 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await page.getByLabel(/acepto recibir recordatorios/).check();
   await page.getByRole('button', { name: 'Guardar preferencias' }).click();
   await expect(page.getByText('Preferencias guardadas.')).toBeVisible();
+  await expect(page.getByText('Avisos activados')).toBeVisible();
   await accountMenu.click();
   await page
     .locator('#public-account-panel')

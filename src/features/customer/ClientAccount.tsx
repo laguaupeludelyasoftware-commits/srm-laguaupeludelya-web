@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, KeyRound, MailCheck, PawPrint } from 'lucide-react';
+import { ArrowRight, CalendarDays, KeyRound, Mail, MailCheck, PawPrint } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
 import { initialLandingCopy, landingImageSource, type LandingCopy } from '../../data/landing-copy';
@@ -10,7 +10,6 @@ import {
   getClientToken,
   registrationBookingKey,
   sessionKey,
-  useClientLogout,
   useClientProfile,
 } from './client-session';
 import { ClientPets } from './ClientPets';
@@ -344,7 +343,6 @@ export function ClientAccess({
 
 /** Presenta los datos de la cuenta y sus mascotas vinculadas. */
 export function ClientAccount() {
-  const logout = useClientLogout();
   const { hash, state } = useLocation();
   const booking = bookingReturnTo(state?.returnTo);
   const token = getClientToken();
@@ -357,7 +355,7 @@ export function ClientAccount() {
   if (!token || profile.data === null) return <Navigate to="/iniciar-sesion" replace />;
 
   return (
-    <section className="container section">
+    <section className="container client-profile-page">
       {profile.isPending && <p role="status">Cargando tu cuenta…</p>}
       {profile.isError && (
         <>
@@ -367,37 +365,55 @@ export function ClientAccount() {
       )}
       {profile.data && (
         <>
-          <div className="panel settings-panel">
-            <h1>Hola, {profile.data.name}</h1>
-            <h2>Mi perfil</h2>
-            <p>Correo electrónico: {profile.data.email}</p>
-            <p>
-              {profile.data.emailVerified
-                ? 'Correo verificado.'
-                : 'Verificación de correo pendiente.'}
-            </p>
-            {!profile.data.emailVerified && (
+          <header className="client-profile-hero">
+            <div className="client-profile-welcome">
+              <span className="eyebrow">Mi perfil</span>
+              <h1>Hola, {profile.data.name}</h1>
+              <p className="client-profile-email">
+                <Mail size={16} aria-hidden="true" />
+                <span>Correo electrónico: {profile.data.email}</span>
+              </p>
+              <div className="client-profile-actions">
+                <Button asChild>
+                  <Link to={booking ?? '/reservar'}>
+                    {profile.data.emailVerified && booking
+                      ? 'Continuar con mi reserva'
+                      : 'Solicitar cita'}
+                    <ArrowRight size={17} aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/reservar?seccion=citas">
+                    <CalendarDays size={17} aria-hidden="true" /> Mis citas
+                  </Link>
+                </Button>
+              </div>
+              <a className="inline-link client-profile-whatsapp-link" href="#recordatorios">
+                Configurar avisos de WhatsApp
+              </a>
+            </div>
+            <div className="client-profile-art" aria-hidden="true">
+              <PawPrint strokeWidth={1} />
+              <img src="/mascotas-acceso.webp" alt="" width={900} height={600} loading="lazy" />
+            </div>
+          </header>
+          {!profile.data.emailVerified && (
+            <section className="panel client-profile-verification" aria-labelledby="profile-verify">
+              <h2 id="profile-verify">Verificación de correo pendiente.</h2>
               <PendingEmailVerification
                 token={token}
                 availableAt={profile.data.verificationResendAvailableAt}
               />
-            )}
-            {profile.data.emailVerified && booking && (
-              <Button asChild>
-                <Link to={booking}>Continuar con mi reserva</Link>
-              </Button>
-            )}
-            <Button onClick={logout}>Cerrar sesión</Button>
+            </section>
+          )}
+          <div className="client-profile-content">
+            <div id="mascotas" className="client-account-anchor">
+              <ClientPets token={token} />
+            </div>
+            <div id="recordatorios" className="client-account-anchor">
+              <ReminderPreference token={token} />
+            </div>
           </div>
-          <div id="mascotas" className="client-account-anchor">
-            <ClientPets token={token} />
-          </div>
-          <div id="recordatorios" className="client-account-anchor">
-            <ReminderPreference token={token} />
-          </div>
-          <Button asChild>
-            <Link to="/reservar?seccion=citas">Consultar mis citas</Link>
-          </Button>
         </>
       )}
     </section>

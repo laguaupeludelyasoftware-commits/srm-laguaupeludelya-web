@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
+import { Bell, MessageCircle } from 'lucide-react';
 import { Button, Field, Notice } from '../../components/ui';
 
 type Preference = { phone: string; optedIn: boolean };
@@ -39,10 +40,29 @@ export function ReminderPreference({ token }: { token: string }) {
   }
 
   return (
-    <section className="panel settings-panel">
-      <h2>Recordatorios por WhatsApp</h2>
+    <section className="panel profile-reminders" aria-labelledby="profile-whatsapp">
+      <div className="profile-reminder-heading">
+        <span className="profile-reminder-icon">
+          <MessageCircle size={23} aria-hidden="true" />
+        </span>
+        <h2 id="profile-whatsapp">Avisos por WhatsApp</h2>
+      </div>
+      <p>Recibe un recordatorio de tus próximas citas en el teléfono que elijas.</p>
+      {preference.data && (
+        <p className="profile-reminder-status" data-enabled={preference.data.optedIn}>
+          <Bell size={15} aria-hidden="true" />
+          {preference.data.optedIn ? 'Avisos activados' : 'Avisos desactivados'}
+        </p>
+      )}
       {preference.isPending && <p role="status">Cargando preferencias…</p>}
-      {preference.isError && <Notice error>No se pudieron consultar tus preferencias.</Notice>}
+      {preference.isError && (
+        <>
+          <Notice error>No se pudieron consultar tus preferencias.</Notice>
+          <Button type="button" variant="outline" onClick={() => void preference.refetch()}>
+            Reintentar
+          </Button>
+        </>
+      )}
       {preference.data && (
         <form
           className="form-stack"
@@ -58,6 +78,7 @@ export function ReminderPreference({ token }: { token: string }) {
               id="reminder-phone"
               name="phone"
               type="tel"
+              autoComplete="tel"
               maxLength={32}
               defaultValue={preference.data.phone ? `+${preference.data.phone}` : ''}
             />
