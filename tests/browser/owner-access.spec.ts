@@ -181,10 +181,18 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     await preview
       .getByRole('button', { name: `Editar ${label.toLocaleLowerCase('es')}`, exact: true })
       .click();
+    if (label === 'Titular principal') {
+      await expect(editor.getByLabel(label, { exact: true })).toHaveAccessibleDescription(
+        /SEO.*titular principal de la portada/,
+      );
+    }
     await editor.getByLabel(label, { exact: true }).fill(value);
     await apply();
   }
   await page.getByRole('button', { name: 'Editar metadatos de búsqueda' }).click();
+  await expect(
+    editor.getByLabel('Título de la página', { exact: true }),
+  ).toHaveAccessibleDescription(/SEO.*Google puede mostrarlo/);
   await editor.getByLabel('Título de la página', { exact: true }).fill('Peluquería de Lya');
   await editor.getByLabel('Descripción de la página').fill('Cuidado en cada visita.');
   await apply();

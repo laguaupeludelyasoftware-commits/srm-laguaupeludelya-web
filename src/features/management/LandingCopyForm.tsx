@@ -48,6 +48,23 @@ const images: { field: ImageField; label: string }[] = [
   { field: 'photoImage', label: 'Sustituir foto de filosofía' },
 ];
 
+const seoHints: Partial<Record<keyof LandingCopy, string>> = {
+  businessName:
+    'SEO. Google usa el nombre para identificar tu negocio. Escribe el nombre con el que te conocen tus clientes y que aparece en tu ficha de Google.',
+  businessTagline:
+    'SEO. Este subtítulo explica qué haces a quien visita la portada y ayuda a Google a entender tu actividad. Puedes mencionar la peluquería canina y felina con tus propias palabras.',
+  heroTitle:
+    'SEO. Es el titular principal de la portada. Elige una frase que ayude a entender tu negocio y que suene natural para tus clientes.',
+  heroDescription:
+    'SEO. Este texto también lo lee Google. Puedes explicar qué haces y mencionar Cáceres de forma natural cuando ayude a tus clientes a situarte.',
+  servicesDescription:
+    'SEO. Describe los servicios que realmente ofreces para que tus clientes y Google entiendan qué pueden encontrar aquí.',
+  metaTitle:
+    'SEO. Es el título de la pestaña y Google puede mostrarlo en sus resultados. Incluye la marca, el servicio y Cáceres en una frase fácil de leer.',
+  metaDescription:
+    'SEO. Google puede usar este resumen bajo el título del resultado. Cuenta en una frase qué ofreces y dónde estás, pensando en quien busca una peluquería para su mascota.',
+};
+
 function useImagePreview(file: File | undefined) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -292,6 +309,7 @@ export function LandingCopyForm() {
                     maxLength={field === 'metaDescription' ? 300 : 4000}
                     required
                     defaultValue={previewCopy[field]}
+                    aria-describedby={seoHints[field] ? `${field}-seo-help` : undefined}
                   />
                 ) : (
                   <input
@@ -306,7 +324,13 @@ export function LandingCopyForm() {
                     }
                     required
                     defaultValue={previewCopy[field]}
+                    aria-describedby={seoHints[field] ? `${field}-seo-help` : undefined}
                   />
+                )}
+                {seoHints[field] && (
+                  <small id={`${field}-seo-help`} className="muted">
+                    {seoHints[field]}
+                  </small>
                 )}
               </Field>
             ))}

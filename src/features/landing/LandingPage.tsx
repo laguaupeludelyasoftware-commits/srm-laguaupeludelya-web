@@ -49,18 +49,21 @@ export function LandingPage({
   const editable = renderEditable ?? ((_field, content) => content);
   const editing = Boolean(renderEditable);
   useEffect(() => {
-    if (previewCopy || !business.data?.landingCopy?.metaTitle) return;
-    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (previewCopy || !business.data) return;
+    const existingDescription = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const description = existingDescription ?? document.createElement('meta');
     const previousTitle = document.title;
-    const previousDescription = description?.content;
+    const previousDescription = description.content;
     document.title = copy.metaTitle;
-    if (description) description.content = copy.metaDescription;
+    description.name = 'description';
+    description.content = copy.metaDescription;
+    if (!existingDescription) document.head.append(description);
     return () => {
       document.title = previousTitle;
-      if (description && previousDescription !== undefined)
-        description.content = previousDescription;
+      if (existingDescription) description.content = previousDescription;
+      else description.remove();
     };
-  }, [business.data?.landingCopy?.metaTitle, copy.metaTitle, copy.metaDescription, previewCopy]);
+  }, [business.data, copy.metaTitle, copy.metaDescription, previewCopy]);
   const contact = business.data?.contact;
   const phone = whatsappNumber(contact?.phone);
   const whatsapp = whatsappNumber(contact?.whatsappPhone ?? contact?.phone);
@@ -154,7 +157,11 @@ export function LandingPage({
           {editable(
             'logoImage',
             <div className="logo-arch">
-              <img src={landingImageSource(copy.logoImage, '/logo.jpeg')} alt={copy.logoAlt} />
+              <img
+                src={landingImageSource(copy.logoImage, '/logo.jpeg')}
+                alt={copy.logoAlt}
+                fetchPriority={editing ? undefined : 'high'}
+              />
             </div>,
             true,
           )}

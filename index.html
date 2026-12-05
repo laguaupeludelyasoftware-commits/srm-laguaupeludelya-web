@@ -7,15 +7,37 @@
     <!--# block name="default-landing-head" -->
     <meta
       name="description"
-      content="Conoce La Guaupelu de Lya. Un espacio de cuidado para perros y gatos. Prototipo de reservas y gestión."
+      content="Peluquería canina y felina en Cáceres. Consulta los servicios, el horario y las citas de La Guaupelu de Lya."
     />
-    <title>La Guaupelu de Lya · Cuidamos de quien más quieres</title>
+    <title>La Guaupelu de Lya · Peluquería canina y felina en Cáceres</title>
     <!--# endblock -->
+    <!--# if expr="$is_landing = 1" -->
+    <link rel="canonical" href="https://www.laguaupeludelya.es/" />
     <!--# include virtual="/api/public/landing-head" stub="default-landing-head" wait="yes" -->
+    <!--# else -->
+    <title>La Guaupelu de Lya</title>
+    <!--# endif -->
     <link rel="icon" href="/paw.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&amp;family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap"
+    />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!--# block name="default-landing-intro" -->
+      <main class="container section">
+        <h1>La Guaupelu de Lya</h1>
+        <p>Peluquería canina y felina en Cáceres</p>
+        <a href="/reservar">Reservar cita</a>
+      </main>
+      <!--# endblock -->
+      <!--# if expr="$is_landing = 1" -->
+      <!--# include virtual="/api/public/landing-intro" stub="default-landing-intro" wait="yes" -->
+      <!--# endif -->
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

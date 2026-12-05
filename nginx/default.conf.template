@@ -1,3 +1,9 @@
+# Usa la URL original para distinguir la portada tras servir index.html.
+map $request_uri $is_landing {
+    default 0;
+    ~^/(?:\?.*)?$ 1;
+}
+
 # La imagen oficial inserta las variables del entorno y los resolutores del contenedor.
 server {
     listen ${PORT};
@@ -5,6 +11,10 @@ server {
     root /usr/share/nginx/html;
     index index.html;
     server_tokens off;
+    absolute_redirect off;
+    gzip on;
+    gzip_vary on;
+    gzip_types text/css text/javascript application/javascript application/xml image/svg+xml;
 
     location = /health {
         access_log off;
@@ -23,7 +33,7 @@ server {
         proxy_pass $backend_url$request_uri;
     }
 
-    location = /api/public/landing-head {
+    location ~ ^/api/public/landing-(?:head|intro)$ {
         proxy_intercept_errors on;
         error_page 401 403 404 500 502 503 504 = @default_landing_head;
         set $backend_url "${BACKEND_URL}";
@@ -31,7 +41,7 @@ server {
         resolver ${NGINX_LOCAL_RESOLVERS} valid=30s;
         resolver_timeout 5s;
         proxy_connect_timeout 5s;
-        proxy_pass $backend_url/api/public/landing-head;
+        proxy_pass $backend_url$uri;
     }
 
     location @default_landing_head {
@@ -42,6 +52,33 @@ server {
         ssi on;
         ssi_silent_errors on;
         add_header Cache-Control "no-cache";
+        if ($is_landing = 0) { return 308 /; }
+    }
+
+    location = / {
+        ssi on;
+        ssi_silent_errors on;
+        add_header Cache-Control "no-cache";
+        try_files /index.html =503;
+    }
+
+    # Mantener esta lista alineada con las rutas declaradas en App.tsx.
+    location ~* ^/(?:registro|iniciar-sesion|verificar-correo(?:/pendiente)?|mi-espacio|reservar|acceso-gestion|gestion(?:/(?:clientes|servicios|configuracion|contacto|portada|contrasena|demo/(?:agenda|clientes|reservar|mi-espacio|configuracion)))?)/?$ {
+        ssi on;
+        ssi_silent_errors on;
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "noindex" always;
+        try_files /index.html =503;
+    }
+
+    location = /404.html {
+        internal;
+        add_header X-Robots-Tag "noindex" always;
+    }
+
+    location = /sitemap.xml {
+        default_type application/xml;
+        try_files $uri =404;
     }
 
     location /assets/ {
@@ -49,8 +86,8 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
-    # React Router resuelve las rutas de aplicación también al recargar o abrir enlaces.
     location / {
-        try_files $uri $uri/ /index.html;
+        error_page 404 /404.html;
+        try_files $uri =404;
     }
 }

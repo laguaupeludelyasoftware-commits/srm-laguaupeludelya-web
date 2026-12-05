@@ -3,9 +3,9 @@ export const initialLandingCopy = {
   businessTagline: 'PELUQUERÍA CANINA Y FELINA',
   logoAlt: 'Logotipo de La Guaupelu de Lya',
   photoAlt: 'Una peluquera recorta con tijeras el pelo de un perro blanco.',
-  metaTitle: 'La Guaupelu de Lya · Cuidamos de quien más quieres',
+  metaTitle: 'La Guaupelu de Lya · Peluquería canina y felina en Cáceres',
   metaDescription:
-    'Conoce La Guaupelu de Lya. Un espacio de cuidado para perros y gatos. Prototipo de reservas y gestión.',
+    'Peluquería canina y felina en Cáceres. Consulta los servicios, el horario y las citas de La Guaupelu de Lya.',
   heroEyebrow: 'UN LUGAR PENSADO PARA ELLOS Y PARA QUIENES LOS QUIEREN.',
   heroTitle: 'Cuidar de ellos,',
   heroEmphasis: 'como se merecen.',
