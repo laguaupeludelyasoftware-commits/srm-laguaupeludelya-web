@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, PawPrint } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, PawPrint } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
 import { bookingModeFor, usePublicBusiness } from '../../data/public-business';
@@ -21,6 +21,7 @@ const madridDateTime = new Intl.DateTimeFormat('sv-SE', {
 const shortDay = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
 const fullDay = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' });
 const monthAndYear = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
+const monthShort = new Intl.DateTimeFormat('es-ES', { month: 'short' });
 type Visit = {
   id: string;
   startsAt: string;
@@ -52,6 +53,95 @@ const visitLabels: Record<Exclude<Visit['status'], 'REJECTED'>, string> = {
   ATTENDED: 'Realizada',
   ABSENT: 'No presentación',
 };
+
+function isUpcomingVisit(visit: Visit, now: string) {
+  return (visit.status === 'CONFIRMED' || visit.status === 'PENDING') && visit.startsAt >= now;
+}
+
+function VisitCard({
+  visit,
+  businessName,
+  pending,
+  confirming,
+  inPersonValidated,
+  onCancel,
+  onKeep,
+  onConfirm,
+}: {
+  visit: Visit;
+  businessName: string;
+  pending: boolean;
+  confirming: boolean;
+  inPersonValidated: boolean;
+  onCancel: () => void;
+  onKeep: () => void;
+  onConfirm: () => void;
+}) {
+  const day = visit.startsAt.slice(0, 10);
+  const date = localDate(day, '12:00');
+  const status =
+    visit.status === 'REJECTED' ? `Cancelada por ${businessName}` : visitLabels[visit.status];
+
+  return (
+    <article className="panel visit-card">
+      <time className="visit-card-date" dateTime={visit.startsAt}>
+        <span className="sr-only">{fullDay.format(date)}</span>
+        <strong aria-hidden="true">{date.getDate()}</strong>
+        <span aria-hidden="true">
+          {monthShort.format(date)} {date.getFullYear()}
+        </span>
+      </time>
+      <div className="visit-card-body">
+        <div className="visit-card-heading">
+          <h3>
+            {visit.petName} · {visit.serviceName}
+          </h3>
+          <span className="visit-status" data-status={visit.status}>
+            {status}
+          </span>
+        </div>
+        <div className="visit-card-facts">
+          <span>
+            <Clock3 size={16} aria-hidden="true" /> {visit.startsAt.slice(11, 16)} ·{' '}
+            {visit.duration} min
+          </span>
+          <strong>{bookingPrice(visit.price, visit.priceMax)}</strong>
+        </div>
+        {!!visit.extraNames?.length && <p>Extras: {visit.extraNames.join(', ')}</p>}
+        {visit.variantName && <p>Variante: {visit.variantName}</p>}
+        {visit.rejectionReason && <p className="visit-card-reason">{visit.rejectionReason}</p>}
+        {visit.canCancel &&
+          (confirming ? (
+            <div className="visit-card-confirmation">
+              <p>
+                El plazo de esta cita es de {visit.cancellationHours} h.
+                {!inPersonValidated &&
+                  ' Mientras tu cuenta esté pendiente de validación presencial, cancelar fuera de plazo o cancelar por segunda vez en plazo requiere revisión.'}
+              </p>
+              <div className="visit-card-actions">
+                <Button type="button" disabled={pending} variant="danger" onClick={onConfirm}>
+                  Confirmar cancelación
+                </Button>
+                <Button type="button" disabled={pending} variant="outline" onClick={onKeep}>
+                  Conservar cita
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              size="small"
+              onClick={onCancel}
+            >
+              Cancelar cita
+            </Button>
+          ))}
+      </div>
+    </article>
+  );
+}
 
 export function OnlineBooking({
   token,
@@ -100,11 +190,7 @@ export function OnlineBooking({
     },
   });
   const now = madridDateTime.format(new Date()).replace(' ', 'T');
-  const upcomingCount =
-    visits.data?.filter(
-      (visit) =>
-        (visit.status === 'CONFIRMED' || visit.status === 'PENDING') && visit.startsAt >= now,
-    ).length ?? 0;
+  const upcomingCount = visits.data?.filter((visit) => isUpcomingVisit(visit, now)).length ?? 0;
   const bookingBlocked = upcomingCount >= (inPersonValidated ? verifiedClientUpcomingLimit : 1);
   const pet = pets.data?.find((entry) => entry.id === petId);
   const services = business.data?.services.filter((service) =>
@@ -230,30 +316,103 @@ export function OnlineBooking({
     setStart('');
   }
 
+  const navigation = (
+    <nav className="online-booking-navigation" aria-label="Reservas">
+      <Button asChild variant={showingVisits ? 'default' : 'outline'}>
+        <Link
+          to={{ search: visitsParams.toString() }}
+          aria-current={showingVisits ? 'page' : undefined}
+        >
+          Mis citas
+        </Link>
+      </Button>
+      <Button asChild variant={showingVisits ? 'outline' : 'default'}>
+        <Link
+          to={{ search: requestParams.toString() }}
+          aria-current={showingVisits ? undefined : 'page'}
+        >
+          Solicitar cita
+        </Link>
+      </Button>
+    </nav>
+  );
+
+  if (showingVisits) {
+    const allVisits = visits.data ?? [];
+    const upcoming = allVisits
+      .filter((visit) => isUpcomingVisit(visit, now))
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    const history = allVisits
+      .filter((visit) => !isUpcomingVisit(visit, now))
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+    const renderVisit = (visit: Visit) => (
+      <VisitCard
+        key={visit.id}
+        visit={visit}
+        businessName={business.data?.landingCopy?.businessName ?? initialLandingCopy.businessName}
+        pending={pending}
+        confirming={cancelId === visit.id}
+        inPersonValidated={inPersonValidated}
+        onCancel={() => setCancelId(visit.id)}
+        onKeep={() => setCancelId('')}
+        onConfirm={() => void update(visit.id)}
+      />
+    );
+    return (
+      <div className="client-visits">
+        <header className="client-visits-heading">
+          <div className="client-visits-title">
+            <span className="client-visits-icon">
+              <CalendarDays size={26} aria-hidden="true" />
+            </span>
+            <h1>Mis citas</h1>
+          </div>
+          {navigation}
+        </header>
+        {error && <Notice error>{error}</Notice>}
+        {message && <Notice>{message}</Notice>}
+        {visits.isPending && <p role="status">Cargando citas…</p>}
+        {visits.isError && (
+          <div className="form-stack">
+            <Notice error>No se pudieron consultar tus citas.</Notice>
+            <Button type="button" variant="outline" onClick={() => void visits.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        )}
+        {visits.data && (
+          <section className="client-visit-list" aria-labelledby="upcoming-visits-heading">
+            <h2 id="upcoming-visits-heading">Próximas citas</h2>
+            {upcoming.length ? (
+              upcoming.map(renderVisit)
+            ) : (
+              <div className="panel client-visits-empty">
+                <CalendarDays size={25} aria-hidden="true" />
+                <p>{allVisits.length ? 'No tienes próximas citas.' : 'Aún no tienes citas.'}</p>
+              </div>
+            )}
+          </section>
+        )}
+        {history.length > 0 && (
+          <section
+            className="client-visit-list client-visit-history"
+            aria-labelledby="visit-history-heading"
+          >
+            <h2 id="visit-history-heading">Historial</h2>
+            {history.map(renderVisit)}
+          </section>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="panel settings-panel">
-      <nav className="online-booking-navigation" aria-label="Reservas">
-        <Button asChild variant={showingVisits ? 'default' : 'outline'}>
-          <Link
-            to={{ search: visitsParams.toString() }}
-            aria-current={showingVisits ? 'page' : undefined}
-          >
-            Mis citas
-          </Link>
-        </Button>
-        <Button asChild variant={showingVisits ? 'outline' : 'default'}>
-          <Link
-            to={{ search: requestParams.toString() }}
-            aria-current={showingVisits ? undefined : 'page'}
-          >
-            Solicitar cita
-          </Link>
-        </Button>
-      </nav>
-      <h1>{showingVisits ? 'Mis citas' : 'Solicitar cita'}</h1>
+      {navigation}
+      <h1>Solicitar cita</h1>
       {error && <Notice error>{error}</Notice>}
       {message && <Notice>{message}</Notice>}
-      {!showingVisits && emailVerified && (
+      {emailVerified && (
         <>
           {!inPersonValidated && (
             <Notice>
@@ -504,57 +663,6 @@ export function OnlineBooking({
               )}
             </>
           )}
-        </>
-      )}
-      {showingVisits && (
-        <>
-          {visits.isError && <Notice error>No se pudieron consultar tus citas.</Notice>}
-          {visits.isPending && <p role="status">Cargando citas…</p>}
-          {visits.data?.length === 0 && <p>Aún no tienes citas.</p>}
-          {visits.data?.map((visit) => (
-            <div key={visit.id} className="panel settings-panel">
-              <h3>
-                {visit.petName} · {visit.serviceName}
-              </h3>
-              {!!visit.extraNames?.length && <p>Extras: {visit.extraNames.join(', ')}</p>}
-              {visit.variantName && <p>Variante: {visit.variantName}</p>}
-              <p>
-                {visit.startsAt.slice(0, 10).split('-').reverse().join('/')} ·{' '}
-                {visit.startsAt.slice(11, 16)} · {visit.duration} min ·{' '}
-                {bookingPrice(visit.price, visit.priceMax)}
-              </p>
-              <p>
-                {visit.status === 'REJECTED'
-                  ? `Cancelada por ${business.data?.landingCopy?.businessName ?? initialLandingCopy.businessName}`
-                  : visitLabels[visit.status]}
-              </p>
-              {visit.rejectionReason && <p>{visit.rejectionReason}</p>}
-              {visit.canCancel &&
-                (cancelId === visit.id ? (
-                  <>
-                    <p>
-                      El plazo de esta cita es de {visit.cancellationHours} h.
-                      {!inPersonValidated &&
-                        ' Mientras tu cuenta esté pendiente de validación presencial, cancelar fuera de plazo o cancelar por segunda vez en plazo requiere revisión.'}
-                    </p>
-                    <Button disabled={pending} onClick={() => void update(visit.id)}>
-                      Confirmar cancelación
-                    </Button>
-                    <Button disabled={pending} variant="ghost" onClick={() => setCancelId('')}>
-                      Conservar cita
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    disabled={pending}
-                    variant="outline"
-                    onClick={() => setCancelId(visit.id)}
-                  >
-                    Cancelar cita
-                  </Button>
-                ))}
-            </div>
-          ))}
         </>
       )}
     </div>

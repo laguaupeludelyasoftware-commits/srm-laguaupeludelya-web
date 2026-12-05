@@ -1683,6 +1683,182 @@ legend {
     padding-inline: 0.65rem;
   }
 }
+.client-visits {
+  display: grid;
+  gap: clamp(1.35rem, 3vw, 2rem);
+  max-width: 1030px;
+  margin-inline: auto;
+}
+.client-visits-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.15rem;
+  padding: clamp(1.2rem, 4vw, 2.5rem);
+  border: 1px solid #dfe4d9;
+  border-radius: 1.65rem;
+  background: linear-gradient(110deg, #f8f6ee 12%, #e8eee1 100%);
+}
+.client-visits-title {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.client-visits-title h1 {
+  margin: 0;
+  color: var(--green-dark);
+  font-size: clamp(2.15rem, 5vw, 3.75rem);
+}
+.client-visits-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.15rem;
+  height: 3.15rem;
+  border-radius: 1rem;
+  background: #dce5d2;
+  color: var(--green-dark);
+}
+.client-visits-heading .online-booking-navigation {
+  margin: 0;
+}
+.client-visit-list {
+  display: grid;
+  gap: 0.85rem;
+}
+.client-visit-list h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 1.95rem);
+}
+.client-visits-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.35rem;
+  border-style: dashed;
+  color: var(--green-dark);
+}
+.client-visits-empty p {
+  margin: 0;
+}
+.visit-card {
+  display: grid;
+  grid-template-columns: clamp(5rem, 13vw, 7.25rem) minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 1.2rem;
+}
+.visit-card-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  padding: 1.2rem 0.35rem;
+  text-align: center;
+  background: #e7eee2;
+  color: var(--green-dark);
+}
+.visit-card-date strong {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(1.75rem, 4vw, 2.55rem);
+  line-height: 1;
+}
+.visit-card-date span:not(.sr-only) {
+  font-size: 0.76rem;
+}
+.client-visit-history .visit-card-date {
+  background: #f0ebe2;
+  color: #675e50;
+}
+.visit-card-body {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  padding: clamp(0.85rem, 2.5vw, 1.35rem);
+  overflow-wrap: anywhere;
+}
+.visit-card-heading {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.8rem;
+}
+.visit-card-heading h3 {
+  margin: 0;
+  font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+}
+.visit-status {
+  padding: 0.3rem 0.65rem;
+  border-radius: 2rem;
+  background: #f0ebe2;
+  color: #635746;
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+.visit-status:is([data-status='CONFIRMED'], [data-status='ATTENDED']) {
+  background: #e5eee0;
+  color: #344c3a;
+}
+.visit-status[data-status='PENDING'] {
+  background: #f6ecd7;
+  color: #6b5229;
+}
+.visit-status:is([data-status='REJECTED'], [data-status='CANCELLED_LATE'], [data-status='ABSENT']) {
+  background: #f4e5e0;
+  color: #793f39;
+}
+.visit-card-facts,
+.visit-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+}
+.visit-card-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.visit-card-facts strong {
+  color: var(--green-dark);
+}
+.visit-card-body :is(p, .visit-card-facts) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.visit-card-confirmation {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+@media (max-width: 520px) {
+  .client-visits-heading {
+    align-items: flex-start;
+    border-radius: 1.2rem;
+  }
+  .client-visits-heading .online-booking-navigation {
+    width: 100%;
+  }
+  .client-visits-heading .online-booking-navigation .button {
+    flex: 1;
+    padding-inline: 0.55rem;
+    white-space: normal;
+    text-align: center;
+  }
+  .visit-card {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+  }
+  .visit-card-date span:not(.sr-only) {
+    font-size: 0.68rem;
+  }
+}
 .access-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

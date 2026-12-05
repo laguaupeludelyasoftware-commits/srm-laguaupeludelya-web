@@ -1,5 +1,64 @@
 import { expect, test } from '@playwright/test';
 
+test('separa las próximas citas del historial y permite cancelar desde la ficha', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2027-01-11T09:00:00+01:00'));
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
+  const appointment = {
+    duration: 45,
+    price: 25,
+    serviceName: 'Baño',
+    petName: 'Milo',
+    canCancel: true,
+    cancellationHours: 8,
+  };
+  let cancelled = false;
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({ json: { name: 'Clara', email: 'clara@example.test', emailVerified: true } }),
+  );
+  await page.route('**/api/public/business', (route) => route.fulfill({ json: { services: [] } }));
+  await page.route('**/api/auth/client/pets', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/auth/client/appointments', (route) =>
+    route.fulfill({
+      json: [
+        {
+          ...appointment,
+          id: 'past',
+          startsAt: '2027-01-09T10:00:00',
+          serviceName: 'Corte',
+          status: 'ATTENDED',
+          canCancel: false,
+        },
+        {
+          ...appointment,
+          id: 'next',
+          startsAt: '2027-01-12T10:00:00',
+          status: cancelled ? 'CANCELLED_ON_TIME' : 'PENDING',
+          canCancel: !cancelled,
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/auth/client/appointments/next/cancel', (route) => {
+    expect(route.request().method()).toBe('POST');
+    cancelled = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/reservar?seccion=citas');
+  const upcoming = page.getByRole('region', { name: 'Próximas citas' });
+  const history = page.getByRole('region', { name: 'Historial' });
+  await expect(upcoming.getByText('Pendiente de aprobación')).toBeVisible();
+  await expect(history.getByText('Realizada')).toBeVisible();
+  await upcoming.getByRole('button', { name: 'Cancelar cita' }).click();
+  await upcoming.getByRole('button', { name: 'Conservar cita' }).click();
+  expect(cancelled).toBe(false);
+  await upcoming.getByRole('button', { name: 'Cancelar cita' }).click();
+  await upcoming.getByRole('button', { name: 'Confirmar cancelación' }).click();
+  await expect(upcoming.getByText('No tienes próximas citas.')).toBeVisible();
+  await expect(history.getByText('Cancelada en plazo')).toBeVisible();
+});
+
 test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => {
   const dog = {
     id: 'milo',
