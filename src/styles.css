@@ -3696,11 +3696,24 @@ td > small {
   display: block;
   width: 100%;
 }
+.landing-editor-canvas .client-profile-art {
+  display: grid;
+}
+.landing-editor-canvas .client-profile-art > .landing-editable {
+  display: block;
+  width: 100%;
+}
 @container (max-width: 620px) {
   .landing-editor-canvas .access-page {
     grid-template-columns: minmax(0, 1fr);
   }
   .landing-editor-canvas .access-art img {
+    max-height: 13rem;
+  }
+  .landing-editor-canvas .client-profile-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing-editor-canvas .client-profile-art img {
     max-height: 13rem;
   }
 }

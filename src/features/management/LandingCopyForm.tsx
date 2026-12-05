@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, KeyRound, LayoutTemplate, Menu, PawPrint, Pencil } from 'lucide-react';
+import {
+  ArrowLeft,
+  KeyRound,
+  LayoutTemplate,
+  Menu,
+  PawPrint,
+  Pencil,
+  UserRound,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Field, Modal, Notice } from '../../components/ui';
 import { Brand, PublicFooter, PublicNavigation } from '../../components/layout';
 import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
 import { LandingPage, type LandingFieldEditor } from '../landing/LandingPage';
-import { ClientAccess } from '../customer/ClientAccount';
+import { ClientAccess, ClientProfileHero } from '../customer/ClientAccount';
 import { ownerRequest, ownerToken } from './OwnerAccess';
 import { convertLandingImage } from './landing-image';
 
@@ -14,12 +22,13 @@ const queryKey = ['owner-landing-copy'];
 
 type Copies = { draft: Partial<LandingCopy>; published: Partial<LandingCopy> };
 
-type ImageField = 'logoImage' | 'photoImage' | 'accessImage';
+type ImageField = 'logoImage' | 'photoImage' | 'accessImage' | 'profileImage';
 
 const pages = [
   { id: 'landing', label: 'Portada', Icon: LayoutTemplate },
   { id: 'login', label: 'Inicio de sesión', Icon: KeyRound },
   { id: 'registration', label: 'Registro de clientes', Icon: PawPrint },
+  { id: 'profile', label: 'Perfil del cliente', Icon: UserRound },
 ] as const;
 type Page = (typeof pages)[number]['id'];
 
@@ -61,6 +70,7 @@ const images: { field: ImageField; label: string }[] = [
   { field: 'logoImage', label: 'Sustituir logotipo' },
   { field: 'photoImage', label: 'Sustituir foto de filosofía' },
   { field: 'accessImage', label: 'Sustituir imagen de acceso y registro' },
+  { field: 'profileImage', label: 'Sustituir imagen del perfil' },
 ];
 
 const accessTextLimits: Partial<Record<keyof LandingCopy, number>> = {
@@ -118,6 +128,7 @@ export function LandingCopyForm() {
   const logoPreview = useImagePreview(files.logoImage);
   const photoPreview = useImagePreview(files.photoImage);
   const accessPreview = useImagePreview(files.accessImage);
+  const profilePreview = useImagePreview(files.profileImage);
   const dirty = Object.keys(edits).length > 0 || Object.values(files).some(Boolean);
   const [message, setMessage] = useState('');
   const [preparing, setPreparing] = useState(false);
@@ -253,6 +264,7 @@ export function LandingCopyForm() {
     logoImage: logoPreview ?? previewCopy.logoImage,
     photoImage: photoPreview ?? previewCopy.photoImage,
     accessImage: accessPreview ?? previewCopy.accessImage,
+    profileImage: profilePreview ?? previewCopy.profileImage,
   };
 
   return (
@@ -273,7 +285,12 @@ export function LandingCopyForm() {
           <Button type="button" variant="outline" onClick={() => setPage(undefined)}>
             <ArrowLeft size={17} aria-hidden="true" /> Elegir otra página
           </Button>
-          {page !== 'landing' && (
+          {page === 'profile' && (
+            <p className="muted">
+              Esta imagen aparece en la cabecera del perfil en pantallas amplias.
+            </p>
+          )}
+          {(page === 'login' || page === 'registration') && (
             <Field label="Cómo llega el cliente" htmlFor="access-preview-origin">
               <select
                 id="access-preview-origin"
@@ -307,7 +324,9 @@ export function LandingCopyForm() {
               ? 'Vista previa de la portada'
               : page === 'login'
                 ? 'Vista previa de inicio de sesión'
-                : 'Vista previa del registro'
+                : page === 'registration'
+                  ? 'Vista previa del registro'
+                  : 'Vista previa del perfil'
           }
         >
           <div className="landing-editor-brand">
@@ -322,6 +341,15 @@ export function LandingCopyForm() {
           </div>
           {page === 'landing' ? (
             <LandingPage previewCopy={visualCopy} renderEditable={renderEditable} />
+          ) : page === 'profile' ? (
+            <div className="container client-profile-page">
+              <ClientProfileHero
+                name="Clara"
+                email="clara@example.com"
+                image={visualCopy.profileImage}
+                renderEditable={renderEditable}
+              />
+            </div>
           ) : (
             <ClientAccess
               register={page === 'registration'}

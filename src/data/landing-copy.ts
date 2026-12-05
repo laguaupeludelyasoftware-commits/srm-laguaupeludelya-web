@@ -54,6 +54,7 @@ export type LandingCopy = typeof initialLandingCopy & {
   logoImage?: string;
   photoImage?: string;
   accessImage?: string;
+  profileImage?: string;
 };
 
 /** El borrador usa bytes locales y la portada publicada recibe una URL del backend. */

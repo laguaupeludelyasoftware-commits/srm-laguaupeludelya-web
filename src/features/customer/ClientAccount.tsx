@@ -341,12 +341,71 @@ export function ClientAccess({
   );
 }
 
+export function ClientProfileHero({
+  name,
+  email,
+  booking,
+  emailVerified = true,
+  image,
+  renderEditable,
+}: {
+  name: string;
+  email: string;
+  booking?: string;
+  emailVerified?: boolean;
+  image?: string;
+  renderEditable?: LandingFieldEditor;
+}) {
+  const picture = (
+    <img
+      src={landingImageSource(image, '/mascota-perfil.webp')}
+      alt=""
+      width={900}
+      height={600}
+      loading="lazy"
+    />
+  );
+  return (
+    <header className="client-profile-hero">
+      <div className="client-profile-welcome" inert={Boolean(renderEditable)}>
+        <span className="eyebrow">Mi perfil</span>
+        <h1>Hola, {name}</h1>
+        <p className="client-profile-email">
+          <Mail size={16} aria-hidden="true" />
+          <span>Correo electrónico: {email}</span>
+        </p>
+        <div className="client-profile-actions">
+          <Button asChild>
+            <Link to={booking ?? '/reservar'}>
+              {emailVerified && booking ? 'Continuar con mi reserva' : 'Solicitar cita'}
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/reservar?seccion=citas">
+              <CalendarDays size={17} aria-hidden="true" /> Mis citas
+            </Link>
+          </Button>
+        </div>
+        <a className="inline-link client-profile-whatsapp-link" href="#recordatorios">
+          Configurar avisos de WhatsApp
+        </a>
+      </div>
+      <div className="client-profile-art">
+        <PawPrint strokeWidth={1} aria-hidden="true" />
+        {renderEditable ? renderEditable('profileImage', picture, true) : picture}
+      </div>
+    </header>
+  );
+}
+
 /** Presenta los datos de la cuenta y sus mascotas vinculadas. */
 export function ClientAccount() {
   const { hash, state } = useLocation();
   const booking = bookingReturnTo(state?.returnTo);
   const token = getClientToken();
   const profile = useClientProfile(token);
+  const business = usePublicBusiness();
   useEffect(() => {
     if (hash && profile.data) {
       document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -365,38 +424,13 @@ export function ClientAccount() {
       )}
       {profile.data && (
         <>
-          <header className="client-profile-hero">
-            <div className="client-profile-welcome">
-              <span className="eyebrow">Mi perfil</span>
-              <h1>Hola, {profile.data.name}</h1>
-              <p className="client-profile-email">
-                <Mail size={16} aria-hidden="true" />
-                <span>Correo electrónico: {profile.data.email}</span>
-              </p>
-              <div className="client-profile-actions">
-                <Button asChild>
-                  <Link to={booking ?? '/reservar'}>
-                    {profile.data.emailVerified && booking
-                      ? 'Continuar con mi reserva'
-                      : 'Solicitar cita'}
-                    <ArrowRight size={17} aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/reservar?seccion=citas">
-                    <CalendarDays size={17} aria-hidden="true" /> Mis citas
-                  </Link>
-                </Button>
-              </div>
-              <a className="inline-link client-profile-whatsapp-link" href="#recordatorios">
-                Configurar avisos de WhatsApp
-              </a>
-            </div>
-            <div className="client-profile-art" aria-hidden="true">
-              <PawPrint strokeWidth={1} />
-              <img src="/mascotas-acceso.webp" alt="" width={900} height={600} loading="lazy" />
-            </div>
-          </header>
+          <ClientProfileHero
+            name={profile.data.name}
+            email={profile.data.email}
+            booking={booking}
+            emailVerified={profile.data.emailVerified}
+            image={business.data?.landingCopy?.profileImage}
+          />
           {!profile.data.emailVerified && (
             <section className="panel client-profile-verification" aria-labelledby="profile-verify">
               <h2 id="profile-verify">Verificación de correo pendiente.</h2>

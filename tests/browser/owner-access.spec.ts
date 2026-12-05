@@ -252,6 +252,17 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     .fill('Añade a tu mascota y prepara su primera cita.');
   await apply();
   await expect(registration.locator('.access-art img')).toHaveAttribute('src', /^blob:/);
+  await page.getByRole('button', { name: 'Elegir otra página' }).click();
+  await page.getByRole('button', { name: 'Perfil del cliente' }).click();
+  const profile = page.getByRole('region', { name: 'Vista previa del perfil' });
+  const profileImage = profile.locator('.client-profile-art img');
+  await expect(profileImage).toHaveAttribute('src', '/mascota-perfil.webp');
+  await profile.getByRole('button', { name: 'Sustituir imagen del perfil' }).click();
+  await editor
+    .getByLabel('Sustituir imagen del perfil')
+    .setInputFiles('public/imagen-landing-page.webp');
+  await apply();
+  await expect(profileImage).toHaveAttribute('src', /^blob:/);
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado.')).toBeVisible();
   expect(published).toEqual({});
@@ -279,6 +290,19 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     'src',
     /^data:image\/webp;base64,UklGR/,
   );
+  const accessImage = await page.locator('.access-art img').getAttribute('src');
+  await page.evaluate(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({ json: { name: 'Clara', email: 'clara@example.test', emailVerified: true } }),
+  );
+  await page.route('**/api/auth/client/pets', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/auth/client/whatsapp-reminders', (route) =>
+    route.fulfill({ json: { phone: '', optedIn: false } }),
+  );
+  await page.goto('/mi-espacio');
+  const publicProfileImage = page.locator('.client-profile-art img');
+  await expect(publicProfileImage).toHaveAttribute('src', /^data:image\/webp;base64,UklGR/);
+  expect(await publicProfileImage.getAttribute('src')).not.toBe(accessImage);
 });
 
 test('comprueba la confirmación y limpia las contraseñas después de cambiarlas', async ({
