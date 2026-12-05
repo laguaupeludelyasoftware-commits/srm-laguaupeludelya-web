@@ -155,7 +155,7 @@ export function PublicLayout() {
     };
   }, [accountOpen]);
   return (
-    <>
+    <div className="public-shell">
       <header className="public-header">
         <div className="container header-inner">
           <Brand />
@@ -219,7 +219,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <PublicFooter />
-    </>
+    </div>
   );
 }
 

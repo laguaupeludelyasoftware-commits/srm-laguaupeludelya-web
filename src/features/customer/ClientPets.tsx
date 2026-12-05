@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Button, EmptyState, Modal, Notice } from '../../components/ui';
 import { PetFields, readPetFields, type PetDetails } from './PetForm';
 
-type ClientPet = PetDetails & { id: string };
+type ClientPet = PetDetails & { id: string; activeAppointment?: boolean };
 function petsPath(clientId?: string) {
   return clientId
     ? `/api/management/clients/${encodeURIComponent(clientId)}/pets`
@@ -46,6 +46,7 @@ export function ClientPets({
   const queryKey = ['client-pets', petsUrl, token];
   const pets = useClientPets(token, clientId);
   const [editing, setEditing] = useState<ClientPet | 'new' | null>(null);
+  const [removing, setRemoving] = useState<ClientPet | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -75,6 +76,11 @@ export function ClientPets({
         setError('Revisa el nombre, la especie, el peso y la raza de la mascota.');
         return;
       }
+      if (response.status === 409) {
+        setError('Esta mascota tiene una cita activa. Podrás editarla cuando termine.');
+        void pets.refetch();
+        return;
+      }
       if (response.status === 401 || response.status === 403) {
         setError('Vuelve a iniciar sesión para guardar la mascota.');
         return;
@@ -92,6 +98,36 @@ export function ClientPets({
       setMessage(current ? 'Mascota actualizada.' : 'Mascota añadida.');
     } catch {
       setError('No se pudo guardar la mascota. Vuelve a intentarlo.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (!removing) return;
+    setSaving(true);
+    setError('');
+    try {
+      const response = await fetch(`${petsUrl}/${encodeURIComponent(removing.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.status === 409) {
+        setError(
+          'Para eliminar esta mascota debe quedar otra en tu cuenta y la mascota no puede tener una cita activa.',
+        );
+        void pets.refetch();
+        return;
+      }
+      if (!response.ok) throw new Error();
+      queryClient.setQueryData<ClientPet[]>(queryKey, (previous) =>
+        previous?.filter((pet) => pet.id !== removing.id),
+      );
+      void pets.refetch();
+      setRemoving(null);
+      setMessage('Mascota eliminada.');
+    } catch {
+      setError('No se pudo eliminar la mascota. Vuelve a intentarlo.');
     } finally {
       setSaving(false);
     }
@@ -169,9 +205,38 @@ export function ClientPets({
                   Ver ficha de {pet.name}
                 </Link>
               )}
-              <Button type="button" variant="outline" onClick={() => open(pet)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => open(pet)}
+                disabled={!clientId && pet.activeAppointment}
+              >
                 <Pencil size={15} /> Editar a {pet.name}
               </Button>
+              {!clientId && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pet.activeAppointment || pets.data?.length === 1}
+                    onClick={() => {
+                      setError('');
+                      setMessage('');
+                      setRemoving(pet);
+                    }}
+                  >
+                    Eliminar a {pet.name}
+                  </Button>
+                  {pet.activeAppointment && (
+                    <p className="muted">
+                      Podrás editar o eliminar esta ficha cuando termine su cita activa.
+                    </p>
+                  )}
+                  {pets.data?.length === 1 && (
+                    <p className="muted">Añade otra mascota antes de eliminar esta ficha.</p>
+                  )}
+                </>
+              )}
             </article>
           ))}
       </div>
@@ -188,6 +253,29 @@ export function ClientPets({
         }}
       >
         {form}
+      </Modal>
+      <Modal
+        title={`Eliminar a ${removing?.name ?? ''}`}
+        open={Boolean(removing)}
+        description="La mascota dejará de aparecer en tu cuenta. Sus visitas anteriores seguirán en el historial."
+        onOpenChange={(visible) => {
+          if (!visible && !saving) setRemoving(null);
+        }}
+      >
+        <div className="form-stack">
+          {error && <Notice error>{error}</Notice>}
+          <Button type="button" disabled={saving} onClick={() => void remove()}>
+            {saving ? 'Eliminando…' : 'Eliminar mascota'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => setRemoving(null)}
+          >
+            Cancelar
+          </Button>
+        </div>
       </Modal>
     </section>
   );

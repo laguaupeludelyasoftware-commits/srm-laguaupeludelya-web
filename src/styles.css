@@ -1344,6 +1344,83 @@ legend {
 .section-bar h2 {
   font-size: 1.55rem;
 }
+.public-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.public-shell > main {
+  flex: 1;
+  min-width: 0;
+}
+.verification-result {
+  display: grid;
+  justify-items: center;
+}
+.verification-card {
+  width: min(100%, 34rem);
+  text-align: center;
+}
+.verification-paw {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin: 0 auto 1.5rem;
+  border-radius: 50%;
+  background: #e8eee4;
+  color: #526552;
+}
+.verification-card:is([data-result='invalid'], [data-result='error']) .verification-paw {
+  background: #f5e8df;
+  color: #854d3d;
+}
+.verification-paw span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.3rem;
+  display: grid;
+  border-radius: 50%;
+  background: white;
+  animation: verification-arrive 450ms ease-out both;
+}
+.verification-progress {
+  height: 0.25rem;
+  margin-top: 1.5rem;
+  border-radius: 1rem;
+  background: #e8eee4;
+  overflow: hidden;
+}
+.verification-progress span {
+  display: block;
+  height: 100%;
+  background: #526552;
+  transform-origin: left;
+  animation: verification-progress 5s linear both;
+}
+@keyframes verification-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes verification-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verification-paw span,
+  .verification-progress span {
+    animation: none;
+  }
+}
 .access-page {
   display: grid;
   grid-template-columns: 1.1fr 1fr;

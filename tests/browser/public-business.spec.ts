@@ -82,9 +82,10 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.getByRole('link', { name: 'Reservar Baño publicado' }).click();
   await expect(page).toHaveURL(/\/iniciar-sesion$/);
   await expect(page.getByText('Clara', { exact: true })).toHaveCount(0);
-  await page.route('**/api/auth/register', (route) =>
-    route.fulfill({ json: { token: 'booking-test' } }),
-  );
+  await page.route('**/api/auth/register', (route) => {
+    hasPet = true;
+    return route.fulfill({ json: { token: 'booking-test' } });
+  });
   let emailVerified = false;
   await page.route('**/api/auth/client/me', (route) =>
     route.fulfill({
@@ -108,16 +109,18 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.getByLabel('Tu nombre').fill('Clara Prueba');
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
   await page.getByLabel('Contraseña').fill('client-test-password');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel('¿Cómo se llama?').fill('Milo');
+  await page.getByLabel('Peso aproximado (kg)').fill('6');
+  await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
   await expect(page.getByRole('heading', { name: 'Comprueba tu correo' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Solicitar cita' })).toHaveCount(0);
   emailVerified = true;
+  await expect(page).toHaveURL(/\/mi-espacio$/);
+  await page.getByRole('link', { name: 'Continuar con mi reserva' }).click();
   await expect(page).toHaveURL(/\/reservar\?servicio=bano-publicado$/);
-  await page.getByLabel('¿Cómo se llama?').fill('Milo');
-  await page.getByLabel('Peso aproximado (kg)').fill('6');
-  await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
-  await page.getByRole('button', { name: 'Guardar mascota y continuar' }).click();
   await expect(page.getByLabel('Servicio')).toHaveValue('bano-publicado');
   await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();
 });

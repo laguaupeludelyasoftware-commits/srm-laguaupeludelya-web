@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 export const sessionKey = 'guaupelu-client-session';
+export const registrationBookingKey = 'client-registration-booking';
 
 export function bookingReturnTo(value: unknown): string | undefined {
   return typeof value === 'string' && /^\/reservar(?:\?[^#]*)?$/.test(value) ? value : undefined;
@@ -15,6 +16,7 @@ export function useClientLogout() {
   const navigate = useNavigate();
   return () => {
     sessionStorage.removeItem(sessionKey);
+    sessionStorage.removeItem(registrationBookingKey);
     navigate('/iniciar-sesion', { replace: true });
   };
 }

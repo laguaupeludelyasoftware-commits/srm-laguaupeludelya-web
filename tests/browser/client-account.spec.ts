@@ -27,10 +27,19 @@ test('confirma el correo desde el enlace y desbloquea la reserva', async ({ page
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Añade tu primera mascota' })).toHaveCount(0);
   await page.goto('/verificar-correo?token=verification-token');
-  await expect(page.getByRole('heading', { name: 'Correo verificado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¡Tu cuenta está verificada!' })).toBeVisible();
   await expect(page).toHaveURL(/\/verificar-correo$/);
-  await page.getByRole('link', { name: 'Solicitar cita' }).click();
-  await expect(page.getByRole('heading', { name: 'Añade tu primera mascota' })).toBeVisible();
+  await expect(page).toHaveURL(/\/mi-espacio$/, { timeout: 8000 });
+  await expect(page.getByRole('heading', { name: 'Hola, Clara' })).toBeVisible();
+});
+
+test('avisa de que el enlace no es válido y vuelve a la portada', async ({ page }) => {
+  await page.route('**/api/auth/client/email/verify', (route) => route.fulfill({ status: 422 }));
+  await page.goto('/verificar-correo?token=expired');
+  await expect(
+    page.getByText('El enlace ha caducado o no es válido.', { exact: false }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/$/, { timeout: 8000 });
 });
 
 test('establece la primera contraseña y entra en la cuenta creada en peluquería', async ({
@@ -201,6 +210,14 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
       name: 'Clara Prueba',
       email: 'clara@example.com',
       password: 'client-test-password',
+      pet: {
+        name: 'Milo',
+        species: 'Perro',
+        weight: 6,
+        breed: 'Mestizo',
+        coat: 'No lo sé',
+        notes: '',
+      },
     });
     return route.fulfill({ json: { token: 'client-test' } });
   });
@@ -222,6 +239,13 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await page.getByLabel('Tu nombre').fill('Clara Prueba');
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
   await page.getByLabel('Contraseña').fill('client-test-password');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Paso 2 de 2 · Tu primera mascota' }),
+  ).toBeVisible();
+  await page.getByLabel('¿Cómo se llama?').fill('Milo');
+  await page.getByLabel('Peso aproximado (kg)').fill('6');
+  await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
   await page.getByRole('link', { name: 'Ir a Mi espacio' }).click();

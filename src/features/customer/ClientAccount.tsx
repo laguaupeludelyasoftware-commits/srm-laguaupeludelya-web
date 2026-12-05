@@ -4,6 +4,7 @@ import { Button, Field, Notice } from '../../components/ui';
 import {
   bookingReturnTo,
   getClientToken,
+  registrationBookingKey,
   sessionKey,
   useClientLogout,
   useClientProfile,
@@ -12,6 +13,7 @@ import { ClientPets } from './ClientPets';
 import { OnlineBooking } from './OnlineBooking';
 import { ReminderPreference } from './ReminderPreference';
 import { emailVerificationPendingPath, PendingEmailVerification } from './EmailVerification';
+import { PetFields, readPetFields, type PetDetails } from './PetForm';
 
 /** Registro y entrada de clientes mediante correo y contraseña. */
 export function ClientAccess({ register = false }: { register?: boolean }) {
@@ -23,19 +25,42 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'password' | 'code' | 'activate'>('email');
   const [activationCode, setActivationCode] = useState('');
+  const [registrationStep, setRegistrationStep] = useState(1);
+  const [registration, setRegistration] = useState({ name: '', email: '', password: '' });
+  const [pet, setPet] = useState<PetDetails>();
+  const booking = Boolean(bookingReturnTo(state?.returnTo));
   const settingPassword = register || step === 'activate';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    if (register && registrationStep === 1) {
+      const details = {
+        name: String(data.get('name')).trim(),
+        email: String(data.get('email')).trim(),
+        password: String(data.get('password')),
+      };
+      if (!details.name || new TextEncoder().encode(details.password).length > 72) {
+        setError('Revisa tu nombre y usa una contraseña de hasta 72 bytes.');
+        return;
+      }
+      setRegistration(details);
+      setError('');
+      setRegistrationStep(2);
+      return;
+    }
     if (!register && step === 'code') {
       setActivationCode(String(data.get('code')));
       setError('');
       setStep('activate');
       return;
     }
-    const submittedEmail = register || step === 'email' ? String(data.get('email')).trim() : email;
-    const password = String(data.get('password') ?? '');
+    const submittedEmail = register
+      ? registration.email
+      : step === 'email'
+        ? String(data.get('email')).trim()
+        : email;
+    const password = register ? registration.password : String(data.get('password') ?? '');
     if (settingPassword && new TextEncoder().encode(password).length > 72) {
       setError('La contraseña supera el límite de 72 bytes.');
       return;
@@ -51,7 +76,8 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: register ? String(data.get('name')).trim() : undefined,
+          name: register ? registration.name : undefined,
+          pet: register ? readPetFields(event.currentTarget) : undefined,
           email: submittedEmail,
           password: emailStep ? undefined : password,
           code: step === 'activate' && activationCode ? activationCode : undefined,
@@ -68,7 +94,7 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
         }
         const errors: Record<number, string> = register
           ? {
-              400: 'Revisa el nombre, el correo y la contraseña.',
+              400: 'Revisa tus datos y los de tu mascota.',
               401: 'El registro de clientes está cerrado en este momento.',
               403: 'El registro de clientes está cerrado en este momento.',
               409: 'Ya hay una cuenta con ese correo. Puedes iniciar sesión.',
@@ -102,9 +128,18 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
       if (typeof token !== 'string' || !token) throw new Error();
       sessionStorage.setItem(sessionKey, token);
       if (register) {
-        navigate(emailVerificationPendingPath, { replace: true, state: { returnTo: destination } });
+        if (booking) sessionStorage.setItem(registrationBookingKey, destination);
+        else sessionStorage.removeItem(registrationBookingKey);
+        navigate(emailVerificationPendingPath, {
+          replace: true,
+          state: { returnTo: destination, verificationSent: result.verificationSent },
+        });
       } else {
-        navigate(destination, { replace: true });
+        if (state?.afterVerification) {
+          navigate('/mi-espacio', { replace: true, state: { returnTo: destination } });
+        } else {
+          navigate(destination, { replace: true });
+        }
       }
     } catch {
       setError('No se pudo completar la solicitud. Vuelve a intentarlo.');
@@ -116,27 +151,47 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
   return (
     <section className="container access-page">
       <div className="access-intro">
-        <span className="eyebrow">LA GUAUPELU DE LYA</span>
-        <h1>Vuestro espacio</h1>
-        <p>Accede a tu cuenta de cliente de la peluquería.</p>
+        <h1>
+          {booking
+            ? 'Reserva para tu mascota'
+            : register
+              ? 'Crea tu cuenta'
+              : 'Tu espacio en La Guaupelu'}
+        </h1>
+        <p>
+          {register
+            ? 'Crea tu perfil y añade a tu primera mascota para poder solicitar citas.'
+            : booking
+              ? 'Entra en tu cuenta para continuar con la reserva.'
+              : 'Entra para consultar tus citas y gestionar las fichas de tus mascotas.'}
+        </p>
       </div>
       <div className="panel access-panel">
         <h2>
           {register
-            ? 'Crear cuenta'
+            ? registrationStep === 1
+              ? 'Paso 1 de 2 · Tus datos'
+              : 'Paso 2 de 2 · Tu primera mascota'
             : step === 'activate'
               ? 'Establece tu contraseña'
               : step === 'code'
                 ? 'Comprueba tu correo'
                 : 'Iniciar sesión'}
         </h2>
-        <form className="form-stack" onSubmit={submit}>
-          {register && (
+        <form className="form-stack" onSubmit={submit} key={register ? registrationStep : 'access'}>
+          {register && registrationStep === 1 && (
             <Field label="Tu nombre" htmlFor="client-name">
-              <input id="client-name" name="name" autoComplete="name" maxLength={100} required />
+              <input
+                id="client-name"
+                name="name"
+                autoComplete="name"
+                maxLength={100}
+                defaultValue={registration.name}
+                required
+              />
             </Field>
           )}
-          {(register || step === 'email') && (
+          {(register ? registrationStep === 1 : step === 'email') && (
             <Field label="Correo electrónico" htmlFor="client-email">
               <input
                 id="client-email"
@@ -144,7 +199,7 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
                 type="email"
                 autoComplete="username"
                 maxLength={254}
-                defaultValue={email}
+                defaultValue={register ? registration.email : email}
                 required
               />
             </Field>
@@ -168,7 +223,7 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
               />
             </Field>
           )}
-          {(register || step === 'password' || step === 'activate') && (
+          {(register ? registrationStep === 1 : step === 'password' || step === 'activate') && (
             <Field
               label="Contraseña"
               htmlFor="client-password"
@@ -180,23 +235,43 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
                 type="password"
                 autoComplete={settingPassword ? 'new-password' : 'current-password'}
                 minLength={settingPassword ? 8 : undefined}
+                defaultValue={register ? registration.password : undefined}
                 autoFocus={!register}
                 required
               />
             </Field>
+          )}
+          {register && registrationStep === 2 && (
+            <PetFields species={['Perro', 'Gato']} pet={pet} />
           )}
           {error && <Notice error>{error}</Notice>}
           <Button type="submit" disabled={pending}>
             {pending
               ? 'Un momento…'
               : register
-                ? 'Crear cuenta'
+                ? registrationStep === 1
+                  ? 'Continuar'
+                  : 'Crear cuenta'
                 : step === 'email' || step === 'code'
                   ? 'Continuar'
                   : step === 'activate'
                     ? 'Guardar contraseña y entrar'
                     : 'Entrar'}
           </Button>
+          {register && registrationStep === 2 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={(event) => {
+                if (event.currentTarget.form) setPet(readPetFields(event.currentTarget.form));
+                setError('');
+                setRegistrationStep(1);
+              }}
+            >
+              Volver a tus datos
+            </Button>
+          )}
           {!register && step !== 'email' && (
             <Button
               type="button"
@@ -226,7 +301,8 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
 /** Presenta los datos de la cuenta y sus mascotas vinculadas. */
 export function ClientAccount() {
   const logout = useClientLogout();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
+  const booking = bookingReturnTo(state?.returnTo);
   const token = getClientToken();
   const profile = useClientProfile(token);
   useEffect(() => {
@@ -257,6 +333,11 @@ export function ClientAccount() {
                 : 'Verificación de correo pendiente.'}
             </p>
             {!profile.data.emailVerified && <PendingEmailVerification token={token} />}
+            {profile.data.emailVerified && booking && (
+              <Button asChild>
+                <Link to={booking}>Continuar con mi reserva</Link>
+              </Button>
+            )}
             <Button onClick={logout}>Cerrar sesión</Button>
           </div>
           <div id="mascotas" className="client-account-anchor">

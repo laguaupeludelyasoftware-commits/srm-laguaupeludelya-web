@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { MailCheck } from 'lucide-react';
+import { AlertCircle, Check, MailCheck, PawPrint } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Notice } from '../../components/ui';
-import { bookingReturnTo, getClientToken, useClientProfile } from './client-session';
+import {
+  bookingReturnTo,
+  getClientToken,
+  registrationBookingKey,
+  useClientProfile,
+} from './client-session';
 
 export const emailVerificationPendingPath = '/verificar-correo/pendiente';
 
@@ -17,7 +22,8 @@ export function EmailVerificationPending() {
   if (!token || profile.data === null) {
     return <Navigate to="/iniciar-sesion" replace state={{ returnTo: destination }} />;
   }
-  if (profile.data?.emailVerified) return <Navigate to={destination} replace />;
+  if (profile.data?.emailVerified)
+    return <Navigate to="/mi-espacio" replace state={{ returnTo: destination }} />;
 
   return (
     <section className="container section verification-pending">
@@ -27,6 +33,9 @@ export function EmailVerificationPending() {
         </span>
         <h1>Comprueba tu correo</h1>
         {profile.data && <p className="muted">{profile.data.email}</p>}
+        {state?.verificationSent === false && (
+          <Notice error>No se pudo enviar el enlace. Puedes solicitar otro aquí.</Notice>
+        )}
         {profile.isError && <Notice error>No se pudo comprobar el estado de tu correo.</Notice>}
         {profile.isPending && <p role="status">Comprobando tu cuenta…</p>}
         {profile.data && <PendingEmailVerification token={token} />}
@@ -119,41 +128,52 @@ export function EmailVerification() {
     verify();
   }, [token, navigate]);
 
-  const next = getClientToken()
-    ? status === 'verified'
-      ? '/reservar'
-      : '/mi-espacio'
-    : '/iniciar-sesion';
+  useEffect(() => {
+    if (status === 'pending') return;
+    const timer = window.setTimeout(() => {
+      if (status !== 'verified') {
+        navigate('/', { replace: true });
+        return;
+      }
+      const returnTo = bookingReturnTo(sessionStorage.getItem(registrationBookingKey));
+      sessionStorage.removeItem(registrationBookingKey);
+      navigate(getClientToken() ? '/mi-espacio' : '/iniciar-sesion', {
+        replace: true,
+        state: { returnTo, afterVerification: true },
+      });
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [status, navigate]);
+
+  const verified = status === 'verified';
+  const pending = status === 'pending';
   return (
-    <section className="container section">
-      <div className="panel settings-panel form-stack">
-        <h1>{status === 'verified' ? 'Correo verificado' : 'Verificar correo'}</h1>
-        {status === 'pending' && <p role="status">Comprobando el enlace…</p>}
-        {status === 'verified' && <Notice>Ya puedes solicitar una cita.</Notice>}
-        {status === 'invalid' && (
-          <Notice error>
-            El enlace caducó o ya se usó. Si tu correo sigue pendiente, puedes solicitar otro desde
-            Mi espacio.
-          </Notice>
-        )}
-        {status === 'error' && (
-          <>
-            <Notice error>No se pudo verificar el correo en este momento.</Notice>
-            <Button type="button" onClick={verify}>
-              Reintentar
-            </Button>
-          </>
-        )}
-        {status !== 'pending' && (
-          <Button asChild>
-            <Link to={next}>
-              {next === '/iniciar-sesion'
-                ? 'Iniciar sesión'
-                : next === '/reservar'
-                  ? 'Solicitar cita'
-                  : 'Ir a Mi espacio'}
-            </Link>
-          </Button>
+    <section className="container section verification-result">
+      <div className="panel access-panel verification-card" data-result={status} role="status">
+        <div className="verification-paw" aria-hidden="true">
+          <PawPrint size={48} strokeWidth={1.5} />
+          {!pending && <span>{verified ? <Check size={19} /> : <AlertCircle size={19} />}</span>}
+        </div>
+        <h1>
+          {pending
+            ? 'Verificando tu correo'
+            : verified
+              ? '¡Tu cuenta está verificada!'
+              : 'No hemos podido verificar tu correo'}
+        </h1>
+        <p>
+          {pending
+            ? 'Estamos comprobando el enlace.'
+            : verified
+              ? 'Te llevamos a tu perfil en 5 segundos.'
+              : status === 'invalid'
+                ? 'El enlace ha caducado o no es válido. En 5 segundos volverás a la portada.'
+                : 'No se pudo completar la verificación en este momento. En 5 segundos volverás a la portada.'}
+        </p>
+        {!pending && (
+          <div className="verification-progress" aria-hidden="true">
+            <span />
+          </div>
         )}
       </div>
     </section>
