@@ -41,9 +41,20 @@ export const initialLandingCopy = {
   contactEyebrow: 'NOS ENCANTARÁ CONOCEROS',
   contactTitle: 'Tu próxima visita empieza por aquí.',
   contactEmphasis: '¡Cuéntanos qué necesitas!',
+  bookingAccessTitle: 'Reserva para tu mascota',
+  loginTitle: 'Tu espacio en La Guaupelu',
+  loginDescription: 'Entra para consultar tus citas y gestionar las fichas de tus mascotas.',
+  bookingLoginDescription: 'Entra en tu cuenta para continuar con la reserva.',
+  registrationTitle: 'Crea tu cuenta',
+  registrationDescription:
+    'Crea tu perfil y añade a tu primera mascota para poder solicitar citas.',
 };
 
-export type LandingCopy = typeof initialLandingCopy & { logoImage?: string; photoImage?: string };
+export type LandingCopy = typeof initialLandingCopy & {
+  logoImage?: string;
+  photoImage?: string;
+  accessImage?: string;
+};
 
 /** El borrador usa bytes locales y la portada publicada recibe una URL del backend. */
 export function landingImageSource(value: string | undefined, fallback: string) {

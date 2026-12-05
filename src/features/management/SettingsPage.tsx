@@ -34,7 +34,7 @@ const settingsSections = {
     ),
   },
   landing: {
-    title: 'Portada',
+    title: 'Contenido web',
     forms: <LandingCopyForm />,
   },
   password: {

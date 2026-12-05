@@ -1,6 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, KeyRound, MailCheck, PawPrint } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
+import { initialLandingCopy, landingImageSource, type LandingCopy } from '../../data/landing-copy';
+import { usePublicBusiness } from '../../data/public-business';
+import type { LandingFieldEditor } from '../landing/LandingPage';
 import {
   bookingReturnTo,
   getClientToken,
@@ -16,7 +20,13 @@ import { emailVerificationPendingPath, PendingEmailVerification } from './EmailV
 import { PetFields, readPetFields, type PetDetails } from './PetForm';
 
 /** Registro y entrada de clientes mediante correo y contraseña. */
-export function ClientAccess({ register = false }: { register?: boolean }) {
+export function ClientAccess({
+  register = false,
+  preview,
+}: {
+  register?: boolean;
+  preview?: { copy: LandingCopy; edit: LandingFieldEditor; booking: boolean; step: 1 | 2 };
+}) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const destination = bookingReturnTo(state?.returnTo) ?? '/mi-espacio';
@@ -25,14 +35,26 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'password' | 'code' | 'activate'>('email');
   const [activationCode, setActivationCode] = useState('');
-  const [registrationStep, setRegistrationStep] = useState(1);
+  const [currentRegistrationStep, setRegistrationStep] = useState(1);
+  const registrationStep = preview?.step ?? currentRegistrationStep;
   const [registration, setRegistration] = useState({ name: '', email: '', password: '' });
   const [pet, setPet] = useState<PetDetails>();
-  const booking = Boolean(bookingReturnTo(state?.returnTo));
+  const booking = preview?.booking ?? Boolean(bookingReturnTo(state?.returnTo));
+  const business = usePublicBusiness();
+  const copy = preview?.copy ?? { ...initialLandingCopy, ...business.data?.landingCopy };
+  const editable = preview?.edit ?? ((_field, content) => content);
+  const titleField = booking ? 'bookingAccessTitle' : register ? 'registrationTitle' : 'loginTitle';
+  const descriptionField = register
+    ? 'registrationDescription'
+    : booking
+      ? 'bookingLoginDescription'
+      : 'loginDescription';
   const settingPassword = register || step === 'activate';
+  const AccessIcon = register ? PawPrint : step === 'code' ? MailCheck : KeyRound;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (preview) return;
     const data = new FormData(event.currentTarget);
     if (register && registrationStep === 1) {
       const details = {
@@ -149,150 +171,172 @@ export function ClientAccess({ register = false }: { register?: boolean }) {
   }
 
   return (
-    <section className="container access-page">
-      <div className="access-intro">
-        <h1>
-          {booking
-            ? 'Reserva para tu mascota'
-            : register
-              ? 'Crea tu cuenta'
-              : 'Tu espacio en La Guaupelu'}
-        </h1>
-        <p>
-          {register
-            ? 'Crea tu perfil y añade a tu primera mascota para poder solicitar citas.'
-            : booking
-              ? 'Entra en tu cuenta para continuar con la reserva.'
-              : 'Entra para consultar tus citas y gestionar las fichas de tus mascotas.'}
-        </p>
-      </div>
-      <div className="panel access-panel">
-        <h2>
-          {register
-            ? registrationStep === 1
-              ? 'Paso 1 de 2 · Tus datos'
-              : 'Paso 2 de 2 · Tu primera mascota'
-            : step === 'activate'
-              ? 'Establece tu contraseña'
-              : step === 'code'
-                ? 'Comprueba tu correo'
-                : 'Iniciar sesión'}
-        </h2>
-        <form className="form-stack" onSubmit={submit} key={register ? registrationStep : 'access'}>
-          {register && registrationStep === 1 && (
-            <Field label="Tu nombre" htmlFor="client-name">
-              <input
-                id="client-name"
-                name="name"
-                autoComplete="name"
-                maxLength={100}
-                defaultValue={registration.name}
-                required
-              />
-            </Field>
-          )}
-          {(register ? registrationStep === 1 : step === 'email') && (
-            <Field label="Correo electrónico" htmlFor="client-email">
-              <input
-                id="client-email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                maxLength={254}
-                defaultValue={register ? registration.email : email}
-                required
-              />
-            </Field>
-          )}
-          {!register && step !== 'email' && <p className="muted">{email}</p>}
-          {!register && step === 'code' && (
-            <Field
-              label="Código de activación"
-              htmlFor="client-activation-code"
-              hint="Introduce los seis dígitos que te enviamos por correo."
-            >
-              <input
-                id="client-activation-code"
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                autoFocus
-                required
-              />
-            </Field>
-          )}
-          {(register ? registrationStep === 1 : step === 'password' || step === 'activate') && (
-            <Field
-              label="Contraseña"
-              htmlFor="client-password"
-              hint={settingPassword ? 'Al menos 8 caracteres.' : undefined}
-            >
-              <input
-                id="client-password"
-                name="password"
-                type="password"
-                autoComplete={settingPassword ? 'new-password' : 'current-password'}
-                minLength={settingPassword ? 8 : undefined}
-                defaultValue={register ? registration.password : undefined}
-                autoFocus={!register}
-                required
-              />
-            </Field>
-          )}
-          {register && registrationStep === 2 && (
-            <PetFields species={['Perro', 'Gato']} pet={pet} />
-          )}
-          {error && <Notice error>{error}</Notice>}
-          <Button type="submit" disabled={pending}>
-            {pending
-              ? 'Un momento…'
-              : register
+    <section className="client-access">
+      <div className="container access-page">
+        <div className="access-intro">
+          <h1>{editable(titleField, copy[titleField])}</h1>
+          <p>{editable(descriptionField, copy[descriptionField])}</p>
+          <div className="access-art">
+            <PawPrint className="access-art-paw" strokeWidth={1} aria-hidden="true" />
+            {editable(
+              'accessImage',
+              <img
+                src={landingImageSource(copy.accessImage, '/mascotas-acceso.webp')}
+                alt=""
+                width={900}
+                height={600}
+                loading="lazy"
+              />,
+              true,
+            )}
+          </div>
+        </div>
+        <div className="panel access-panel client-access-card" inert={Boolean(preview)}>
+          <div className="client-access-heading">
+            <span className="client-access-icon">
+              <AccessIcon size={25} aria-hidden="true" />
+            </span>
+            <h2>
+              {register
                 ? registrationStep === 1
-                  ? 'Continuar'
-                  : 'Crear cuenta'
-                : step === 'email' || step === 'code'
-                  ? 'Continuar'
-                  : step === 'activate'
-                    ? 'Guardar contraseña y entrar'
-                    : 'Entrar'}
-          </Button>
-          {register && registrationStep === 2 && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={(event) => {
-                if (event.currentTarget.form) setPet(readPetFields(event.currentTarget.form));
-                setError('');
-                setRegistrationStep(1);
-              }}
-            >
-              Volver a tus datos
+                  ? 'Paso 1 de 2 · Tus datos'
+                  : 'Paso 2 de 2 · Tu primera mascota'
+                : step === 'activate'
+                  ? 'Establece tu contraseña'
+                  : step === 'code'
+                    ? 'Comprueba tu correo'
+                    : 'Iniciar sesión'}
+            </h2>
+            {register && (
+              <ol className="client-access-progress" aria-label="Pasos del registro">
+                <li aria-current={registrationStep === 1 ? 'step' : undefined}>Tus datos</li>
+                <li aria-current={registrationStep === 2 ? 'step' : undefined}>Tu mascota</li>
+              </ol>
+            )}
+          </div>
+          <form
+            className="form-stack"
+            onSubmit={submit}
+            key={register ? registrationStep : 'access'}
+          >
+            {register && registrationStep === 1 && (
+              <Field label="Tu nombre" htmlFor="client-name">
+                <input
+                  id="client-name"
+                  name="name"
+                  autoComplete="name"
+                  maxLength={100}
+                  defaultValue={registration.name}
+                  required
+                />
+              </Field>
+            )}
+            {(register ? registrationStep === 1 : step === 'email') && (
+              <Field label="Correo electrónico" htmlFor="client-email">
+                <input
+                  id="client-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  maxLength={254}
+                  defaultValue={register ? registration.email : email}
+                  required
+                />
+              </Field>
+            )}
+            {!register && step !== 'email' && <p className="muted">{email}</p>}
+            {!register && step === 'code' && (
+              <Field
+                label="Código de activación"
+                htmlFor="client-activation-code"
+                hint="Introduce los seis dígitos que te enviamos por correo."
+              >
+                <input
+                  id="client-activation-code"
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  autoFocus
+                  required
+                />
+              </Field>
+            )}
+            {(register ? registrationStep === 1 : step === 'password' || step === 'activate') && (
+              <Field
+                label="Contraseña"
+                htmlFor="client-password"
+                hint={settingPassword ? 'Al menos 8 caracteres.' : undefined}
+              >
+                <input
+                  id="client-password"
+                  name="password"
+                  type="password"
+                  autoComplete={settingPassword ? 'new-password' : 'current-password'}
+                  minLength={settingPassword ? 8 : undefined}
+                  defaultValue={register ? registration.password : undefined}
+                  autoFocus={!register}
+                  required
+                />
+              </Field>
+            )}
+            {register && registrationStep === 2 && (
+              <PetFields species={['Perro', 'Gato']} pet={pet} />
+            )}
+            {error && <Notice error>{error}</Notice>}
+            <Button type="submit" className="client-access-submit" disabled={pending}>
+              {pending
+                ? 'Un momento…'
+                : register
+                  ? registrationStep === 1
+                    ? 'Continuar'
+                    : 'Crear cuenta'
+                  : step === 'email' || step === 'code'
+                    ? 'Continuar'
+                    : step === 'activate'
+                      ? 'Guardar contraseña y entrar'
+                      : 'Entrar'}
+              {!pending && <ArrowRight size={18} aria-hidden="true" />}
             </Button>
-          )}
-          {!register && step !== 'email' && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => {
-                setError('');
-                setStep('email');
-              }}
+            {register && registrationStep === 2 && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={(event) => {
+                  if (event.currentTarget.form) setPet(readPetFields(event.currentTarget.form));
+                  setError('');
+                  setRegistrationStep(1);
+                }}
+              >
+                Volver a tus datos
+              </Button>
+            )}
+            {!register && step !== 'email' && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  setError('');
+                  setStep('email');
+                }}
+              >
+                {step === 'code' ? 'Volver al correo' : 'Cambiar correo'}
+              </Button>
+            )}
+          </form>
+          <div className="client-access-switch">
+            <Link
+              className="inline-link"
+              to={register ? '/iniciar-sesion' : '/registro'}
+              state={{ returnTo: destination }}
             >
-              {step === 'code' ? 'Volver al correo' : 'Cambiar correo'}
-            </Button>
-          )}
-        </form>
-        <Link
-          className="inline-link"
-          to={register ? '/iniciar-sesion' : '/registro'}
-          state={{ returnTo: destination }}
-        >
-          {register ? 'Ya tengo cuenta' : 'Crear una cuenta'}
-        </Link>
+              {register ? 'Ya tengo cuenta' : 'Crear una cuenta'}
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );

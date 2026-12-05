@@ -154,10 +154,12 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
   await page.goto('/gestion/configuracion');
   await page
     .getByRole('navigation', { name: 'Gestión' })
-    .getByRole('link', { name: 'Portada' })
+    .getByRole('link', { name: 'Contenido web' })
     .click();
   await expect(page).toHaveURL(/\/gestion\/portada$/);
   const preview = page.getByRole('region', { name: 'Vista previa de la portada' });
+  await expect(preview).toHaveCount(0);
+  await page.getByRole('button', { name: 'Portada', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Secciones de la portada' })).toHaveCount(0);
   await expect(preview.getByText('Baño y secado')).toBeVisible();
   const previewBooking = preview.locator('a[aria-label="Reservar Baño"]');
@@ -222,9 +224,39 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
     'src',
     /^data:image\/webp;base64,UklGR/,
   );
+  await page.getByRole('button', { name: 'Elegir otra página' }).click();
+  await page.getByRole('button', { name: 'Inicio de sesión', exact: true }).click();
+  const access = page.getByRole('region', { name: 'Vista previa de inicio de sesión' });
+  await access.getByRole('button', { name: 'Editar titular de inicio de sesión' }).click();
+  await editor.getByLabel('Titular de inicio de sesión').fill('Tu cuenta en la peluquería');
+  await apply();
+  await page.getByLabel('Cómo llega el cliente').selectOption('booking');
+  await access.getByRole('button', { name: 'Editar titular al venir de reservas' }).click();
+  await editor.getByLabel('Titular al venir de reservas').fill('Reserva tu visita');
+  await apply();
+  await access.getByRole('button', { name: 'Sustituir imagen de acceso y registro' }).click();
+  await editor
+    .getByLabel('Sustituir imagen de acceso y registro')
+    .setInputFiles('public/mascotas-acceso.webp');
+  await apply();
+  await page.getByRole('button', { name: 'Elegir otra página' }).click();
+  await page.getByRole('button', { name: 'Registro de clientes' }).click();
+  const registration = page.getByRole('region', { name: 'Vista previa del registro' });
+  await page.getByLabel('Paso del registro').selectOption('2');
+  await expect(registration.locator('.client-access-card h2')).toHaveText(
+    'Paso 2 de 2 · Tu primera mascota',
+  );
+  await registration.getByRole('button', { name: 'Editar texto de registro' }).click();
+  await editor
+    .getByLabel('Texto de registro')
+    .fill('Añade a tu mascota y prepara su primera cita.');
+  await apply();
+  await expect(registration.locator('.access-art img')).toHaveAttribute('src', /^blob:/);
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
   expect(published).toEqual({});
-  await page.getByRole('button', { name: 'Publicar portada' }).click();
-  await expect(page.getByText('Textos publicados en la portada.')).toBeVisible();
+  await page.getByRole('button', { name: 'Publicar cambios' }).click();
+  await expect(page.getByText('Cambios publicados en la web.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidado a su ritmo');
   await expect(page.getByRole('link', { name: 'Reservar Baño' })).toBeVisible();
@@ -236,6 +268,16 @@ test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide'
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
     'Cuidado en cada visita.',
+  );
+  await page.goto('/iniciar-sesion');
+  await expect(page.getByRole('heading', { name: 'Tu cuenta en la peluquería' })).toBeVisible();
+  await page.goto('/reservar');
+  await expect(page.getByRole('heading', { name: 'Reserva tu visita' })).toBeVisible();
+  await page.getByRole('link', { name: 'Crear una cuenta' }).click();
+  await expect(page.getByText('Añade a tu mascota y prepara su primera cita.')).toBeVisible();
+  await expect(page.locator('.access-art img')).toHaveAttribute(
+    'src',
+    /^data:image\/webp;base64,UklGR/,
   );
 });
 

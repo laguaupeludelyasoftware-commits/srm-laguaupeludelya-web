@@ -1421,26 +1421,130 @@ legend {
     animation: none;
   }
 }
+.public-shell > main:has(> .client-access) {
+  display: flex;
+}
+.client-access {
+  flex: 1;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse at 9% 100%, #dce5d5 0%, transparent 52%),
+    radial-gradient(ellipse at 90% 92%, #ecdfcf 0%, transparent 48%), var(--cream);
+}
 .access-page {
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 110px;
-  padding-block: 75px;
-  align-items: start;
-  max-width: 1080px;
-}
-.access-intro {
-  padding-top: 35px;
-  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2.5rem, 7vw, 6.5rem);
+  align-items: center;
+  padding-block: clamp(2.75rem, 6vw, 5rem);
+  max-width: 1120px;
 }
 .access-intro h1 {
-  font-size: 3.45rem;
-  margin: 20px 0 25px;
+  margin: 0 0 1rem;
+  color: var(--green-dark);
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+  line-height: 1.04;
+  text-wrap: balance;
 }
 .access-intro > p {
-  font-size: 0.86rem;
+  margin: 0;
+  max-width: 37ch;
   color: var(--muted);
-  max-width: 345px;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.access-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: end center;
+  min-height: 15rem;
+  margin-top: 1.25rem;
+}
+.access-art::before {
+  position: absolute;
+  z-index: -1;
+  inset: 12% 9% 6%;
+  border-radius: 48% 52% 54% 46% / 59% 55% 45% 41%;
+  background: #d7e1d0;
+  content: '';
+}
+.access-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 19rem;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.access-art-paw {
+  position: absolute;
+  z-index: -1;
+  top: 5%;
+  right: 0;
+  width: 5rem;
+  height: 5rem;
+  color: #788e75;
+  opacity: 0.33;
+  transform: rotate(17deg);
+}
+.client-access .client-access-card {
+  min-width: 0;
+  gap: 1.4rem;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
+  border: 1px solid #dedfd4;
+  border-radius: 2rem;
+  background: #fffdfa;
+  box-shadow: 0 20px 50px #344c3a16;
+}
+.client-access-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8rem 1rem;
+}
+.client-access-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: #e6ede1;
+  color: var(--green-dark);
+}
+.client-access .client-access-heading h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.4vw, 1.95rem);
+  line-height: 1.18;
+}
+.client-access-progress {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.client-access-progress li {
+  padding-top: 0.4rem;
+  border-top: 3px solid #dfe6dc;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.client-access-progress [aria-current='step'] {
+  border-color: var(--green);
+  color: var(--green-dark);
+  font-weight: 700;
+}
+.client-access-card .client-access-submit {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.25rem;
+}
+.client-access-switch {
+  padding-top: 1rem;
+  border-top: 1px solid #e8e5db;
 }
 .check-list {
   padding: 0;
@@ -3312,6 +3416,42 @@ td > small {
   border-radius: 14px;
   overflow-wrap: anywhere;
 }
+.web-content-choices,
+.web-content-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.web-content-choices .button {
+  justify-content: flex-start;
+  flex: 1 1 13rem;
+  min-height: 3.5rem;
+}
+.landing-editor-canvas .access-page {
+  gap: clamp(1.25rem, 5cqw, 3rem);
+  padding-block: clamp(1.5rem, 5cqw, 3.25rem);
+}
+.landing-editor-canvas .access-intro h1 {
+  font-size: clamp(1.95rem, 6cqw, 3.35rem);
+}
+.landing-editor-canvas .access-art {
+  display: grid;
+  min-height: 0;
+  max-width: 24rem;
+}
+.landing-editor-canvas .access-art > .landing-editable {
+  display: block;
+  width: 100%;
+}
+@container (max-width: 620px) {
+  .landing-editor-canvas .access-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing-editor-canvas .access-art img {
+    max-height: 13rem;
+  }
+}
 .landing-editor-brand {
   display: flex;
   justify-content: space-between;
@@ -3711,12 +3851,6 @@ td > small {
   .settings-panel {
     padding: 25px;
   }
-  .access-page {
-    gap: 55px;
-  }
-  .access-intro h1 {
-    font-size: 2.9rem;
-  }
 }
 @media (max-width: 800px) {
   .container {
@@ -3853,15 +3987,6 @@ td > small {
   }
   .footer-inner > a:last-child {
     margin-left: auto;
-  }
-  .access-page {
-    gap: 35px;
-  }
-  .access-intro h1 {
-    font-size: 2.45rem;
-  }
-  .access-intro > p {
-    font-size: 0.77rem;
   }
   .access-panel {
     padding: 25px;
@@ -4166,16 +4291,14 @@ td > small {
   }
   .access-page {
     grid-template-columns: 1fr;
-    gap: 30px;
-    padding-block: 35px 50px;
+    gap: 1.4rem;
+    padding-block: 2rem 2.75rem;
   }
-  .access-intro {
-    padding-top: 0;
+  .access-page .client-access-card {
+    padding: clamp(1rem, 5vw, 1.6rem);
+    border-radius: 1.4rem;
   }
-  .access-intro h1 {
-    font-size: 2.65rem;
-  }
-  .access-intro h1 br:last-of-type {
+  .access-art {
     display: none;
   }
   .access-paw {

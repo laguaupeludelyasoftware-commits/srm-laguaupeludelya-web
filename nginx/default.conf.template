@@ -23,6 +23,8 @@ server {
     }
 
     location /api/ {
+        # El borrador puede incluir hasta tres imágenes de 256 KiB codificadas en base64.
+        client_max_body_size 2m;
         set $backend_url "${BACKEND_URL}";
         if ($backend_url = '') { return 503; }
 

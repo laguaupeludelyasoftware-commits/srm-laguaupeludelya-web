@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Menu, Pencil } from 'lucide-react';
+import { ArrowLeft, KeyRound, LayoutTemplate, Menu, PawPrint, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Field, Modal, Notice } from '../../components/ui';
 import { Brand, PublicFooter, PublicNavigation } from '../../components/layout';
 import { initialLandingCopy, type LandingCopy } from '../../data/landing-copy';
 import { LandingPage, type LandingFieldEditor } from '../landing/LandingPage';
+import { ClientAccess } from '../customer/ClientAccount';
 import { ownerRequest, ownerToken } from './OwnerAccess';
 import { convertLandingImage } from './landing-image';
 
@@ -13,7 +14,14 @@ const queryKey = ['owner-landing-copy'];
 
 type Copies = { draft: Partial<LandingCopy>; published: Partial<LandingCopy> };
 
-type ImageField = 'logoImage' | 'photoImage';
+type ImageField = 'logoImage' | 'photoImage' | 'accessImage';
+
+const pages = [
+  { id: 'landing', label: 'Portada', Icon: LayoutTemplate },
+  { id: 'login', label: 'Inicio de sesión', Icon: KeyRound },
+  { id: 'registration', label: 'Registro de clientes', Icon: PawPrint },
+] as const;
+type Page = (typeof pages)[number]['id'];
 
 const textFields: [keyof LandingCopy, string, boolean?][] = [
   ['businessName', 'Nombre público del negocio'],
@@ -41,12 +49,28 @@ const textFields: [keyof LandingCopy, string, boolean?][] = [
   ['contactEmphasis', 'Parte destacada del titular de contacto'],
   ['metaTitle', 'Título de la página'],
   ['metaDescription', 'Descripción de la página', true],
+  ['bookingAccessTitle', 'Titular al venir de reservas'],
+  ['loginTitle', 'Titular de inicio de sesión'],
+  ['loginDescription', 'Texto de inicio de sesión', true],
+  ['bookingLoginDescription', 'Texto de acceso desde reservas', true],
+  ['registrationTitle', 'Titular de registro'],
+  ['registrationDescription', 'Texto de registro', true],
 ];
 
 const images: { field: ImageField; label: string }[] = [
   { field: 'logoImage', label: 'Sustituir logotipo' },
   { field: 'photoImage', label: 'Sustituir foto de filosofía' },
+  { field: 'accessImage', label: 'Sustituir imagen de acceso y registro' },
 ];
+
+const accessTextLimits: Partial<Record<keyof LandingCopy, number>> = {
+  bookingAccessTitle: 100,
+  loginTitle: 100,
+  registrationTitle: 100,
+  loginDescription: 300,
+  bookingLoginDescription: 300,
+  registrationDescription: 300,
+};
 
 const seoHints: Partial<Record<keyof LandingCopy, string>> = {
   businessName:
@@ -85,11 +109,15 @@ export function LandingCopyForm() {
     queryFn: async ({ signal }): Promise<Copies> => (await ownerRequest(path, { signal })).json(),
   });
   const [edits, setEdits] = useState<Partial<LandingCopy>>({});
+  const [page, setPage] = useState<Page>();
+  const [fromBooking, setFromBooking] = useState(false);
+  const [registrationStep, setRegistrationStep] = useState<1 | 2>(1);
   const [files, setFiles] = useState<Partial<Record<ImageField, File>>>({});
   const [selection, setSelection] = useState<keyof LandingCopy | 'metadata'>();
   const activeTrigger = useRef<HTMLButtonElement>(null);
   const logoPreview = useImagePreview(files.logoImage);
   const photoPreview = useImagePreview(files.photoImage);
+  const accessPreview = useImagePreview(files.accessImage);
   const dirty = Object.keys(edits).length > 0 || Object.values(files).some(Boolean);
   const [message, setMessage] = useState('');
   const [preparing, setPreparing] = useState(false);
@@ -114,14 +142,14 @@ export function LandingCopyForm() {
         setSelection(undefined);
         throw new Error('El borrador ha cambiado. Revísalo de nuevo.');
       }
-      if (!response.ok) throw new Error('No se pudieron guardar los cambios de portada.');
+      if (!response.ok) throw new Error('No se pudieron guardar los cambios del contenido web.');
       return response.json();
     },
     onSuccess: async (result, { publish }) => {
       client.setQueryData(queryKey, result);
       setEdits({});
       setFiles({});
-      setMessage(publish ? 'Textos publicados en la portada.' : 'Borrador guardado.');
+      setMessage(publish ? 'Cambios publicados en la web.' : 'Borrador guardado.');
       if (publish) await client.invalidateQueries({ queryKey: ['public-business'] });
     },
   });
@@ -138,7 +166,7 @@ export function LandingCopyForm() {
     setImageError('');
     setPreparing(true);
     try {
-      for (const field of ['logoImage', 'photoImage'] as const) {
+      for (const { field } of images) {
         const file = files[field];
         if (file) draft[field] = await convertLandingImage(file);
       }
@@ -151,8 +179,8 @@ export function LandingCopyForm() {
     change.mutate({ draft, publish: false });
   }
 
-  if (copies.isPending) return <p role="status">Cargando los textos de portada…</p>;
-  if (copies.isError) return <Notice error>No se pudieron cargar los textos de portada.</Notice>;
+  if (copies.isPending) return <p role="status">Cargando el contenido web…</p>;
+  if (copies.isError) return <Notice error>No se pudo cargar el contenido web.</Notice>;
 
   const draft = { ...initialLandingCopy, ...copies.data.published, ...copies.data.draft };
   const hasUnpublishedDraft = Object.keys(copies.data.draft).some((key) => {
@@ -162,7 +190,12 @@ export function LandingCopyForm() {
   const busy = preparing || change.isPending;
   const previewCopy = { ...draft, ...edits };
   const image = images.find(({ field }) => field === selection);
-  const relatedAlt = image?.field === 'logoImage' ? 'logoAlt' : 'photoAlt';
+  const relatedAlt =
+    image?.field === 'logoImage'
+      ? 'logoAlt'
+      : image?.field === 'photoImage'
+        ? 'photoAlt'
+        : undefined;
   const fields = textFields.filter(
     ([field]) =>
       field === selection ||
@@ -219,34 +252,105 @@ export function LandingCopyForm() {
     ...previewCopy,
     logoImage: logoPreview ?? previewCopy.logoImage,
     photoImage: photoPreview ?? previewCopy.photoImage,
+    accessImage: accessPreview ?? previewCopy.accessImage,
   };
 
   return (
     <div className="landing-editor">
-      <section className="landing-editor-canvas" aria-label="Vista previa de la portada">
-        <div className="landing-editor-brand">
-          <Brand previewCopy={visualCopy} renderEditable={renderEditable} />
-          <PublicNavigation preview />
-          <span className="icon-button landing-editor-menu" aria-hidden="true">
-            <Menu />
-          </span>
+      {!page ? (
+        <section className="panel settings-panel form-stack" aria-labelledby="web-content-choice">
+          <h2 id="web-content-choice">Elige qué quieres editar</h2>
+          <div className="web-content-choices">
+            {pages.map(({ id, label, Icon }) => (
+              <Button key={id} type="button" variant="outline" onClick={() => setPage(id)}>
+                <Icon size={20} aria-hidden="true" /> {label}
+              </Button>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <div className="web-content-toolbar">
+          <Button type="button" variant="outline" onClick={() => setPage(undefined)}>
+            <ArrowLeft size={17} aria-hidden="true" /> Elegir otra página
+          </Button>
+          {page !== 'landing' && (
+            <Field label="Cómo llega el cliente" htmlFor="access-preview-origin">
+              <select
+                id="access-preview-origin"
+                value={fromBooking ? 'booking' : 'direct'}
+                onChange={(event) => setFromBooking(event.target.value === 'booking')}
+              >
+                <option value="direct">Desde la web</option>
+                <option value="booking">Desde Reservar cita</option>
+              </select>
+            </Field>
+          )}
+          {page === 'registration' && (
+            <Field label="Paso del registro" htmlFor="access-preview-step">
+              <select
+                id="access-preview-step"
+                value={registrationStep}
+                onChange={(event) => setRegistrationStep(event.target.value === '2' ? 2 : 1)}
+              >
+                <option value="1">Paso 1 · Tus datos</option>
+                <option value="2">Paso 2 · Tu mascota</option>
+              </select>
+            </Field>
+          )}
         </div>
-        <LandingPage previewCopy={visualCopy} renderEditable={renderEditable} />
-        <PublicFooter previewCopy={visualCopy} />
-      </section>
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={(event) => {
-            activeTrigger.current = event.currentTarget;
-            setSelection('metadata');
-          }}
+      )}
+      {page && (
+        <section
+          className="landing-editor-canvas"
+          aria-label={
+            page === 'landing'
+              ? 'Vista previa de la portada'
+              : page === 'login'
+                ? 'Vista previa de inicio de sesión'
+                : 'Vista previa del registro'
+          }
         >
-          <Pencil size={16} aria-hidden="true" /> Editar metadatos de búsqueda
-        </Button>
-      </div>
+          <div className="landing-editor-brand">
+            <Brand
+              previewCopy={visualCopy}
+              renderEditable={page === 'landing' ? renderEditable : (_field, content) => content}
+            />
+            <PublicNavigation preview />
+            <span className="icon-button landing-editor-menu" aria-hidden="true">
+              <Menu />
+            </span>
+          </div>
+          {page === 'landing' ? (
+            <LandingPage previewCopy={visualCopy} renderEditable={renderEditable} />
+          ) : (
+            <ClientAccess
+              register={page === 'registration'}
+              preview={{
+                copy: visualCopy,
+                edit: renderEditable,
+                booking: fromBooking,
+                step: registrationStep,
+              }}
+            />
+          )}
+          <PublicFooter previewCopy={visualCopy} />
+        </section>
+      )}
+      {page === 'landing' && (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={(event) => {
+              activeTrigger.current = event.currentTarget;
+              setSelection('metadata');
+            }}
+          >
+            <Pencil size={16} aria-hidden="true" /> Editar metadatos de búsqueda
+          </Button>
+        </div>
+      )}
       <div
         className="landing-editor-actions"
         data-sticky={dirty || hasUnpublishedDraft || undefined}
@@ -254,6 +358,11 @@ export function LandingCopyForm() {
         {change.isError && <Notice error>{change.error.message}</Notice>}
         {imageError && <Notice error>{imageError}</Notice>}
         {message && <Notice>{message}</Notice>}
+        {hasUnpublishedDraft && (
+          <p className="muted">
+            Al publicar se aplican los cambios guardados de todas las páginas.
+          </p>
+        )}
         <div className="row-actions">
           <Button type="button" disabled={busy || !dirty} onClick={() => void save()}>
             Guardar borrador
@@ -266,7 +375,7 @@ export function LandingCopyForm() {
               change.mutate({ draft: copies.data.draft, publish: true });
             }}
           >
-            Publicar portada
+            Publicar cambios
           </Button>
         </div>
       </div>
@@ -306,7 +415,9 @@ export function LandingCopyForm() {
                     id={field}
                     name={field}
                     rows={field === 'philosophyBody' ? 8 : 3}
-                    maxLength={field === 'metaDescription' ? 300 : 4000}
+                    maxLength={
+                      accessTextLimits[field] ?? (field === 'metaDescription' ? 300 : 4000)
+                    }
                     required
                     defaultValue={previewCopy[field]}
                     aria-describedby={seoHints[field] ? `${field}-seo-help` : undefined}
@@ -316,11 +427,12 @@ export function LandingCopyForm() {
                     id={field}
                     name={field}
                     maxLength={
-                      field === 'metaTitle'
+                      accessTextLimits[field] ??
+                      (field === 'metaTitle'
                         ? 120
                         : field === 'logoAlt' || field === 'photoAlt'
                           ? 300
-                          : 4000
+                          : 4000)
                     }
                     required
                     defaultValue={previewCopy[field]}
