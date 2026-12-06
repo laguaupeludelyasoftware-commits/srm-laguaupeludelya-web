@@ -271,6 +271,66 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   await expectNoPageOverflow(page);
 });
 
+test('mantiene visibles la hora y el nombre en tres citas cortas solapadas', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-18T12:00:00+01:00'));
+  await page.route('**/api/public/business', (route) =>
+    route.fulfill({ json: { contact: null, services: [], hours: [] } }),
+  );
+  const slots = [
+    { time: '10:00', name: 'Luna' },
+    { time: '10:04', name: 'Nube' },
+    { time: '10:08', name: 'Coco' },
+  ];
+  await page.route('**/api/management/appointments?*', (route) =>
+    route.fulfill({
+      json: slots.map(({ time, name }) => ({
+        id: name,
+        startsAt: `2027-03-18T${time}:00`,
+        duration: 18,
+        status: 'CONFIRMED',
+        petName: name,
+        clientName: 'Ana',
+        serviceName: 'Baño',
+        price: 25,
+      })),
+    }),
+  );
+  for (const view of ['Semana', 'Día']) {
+    if (view === 'Semana') await page.goto('/gestion');
+    else await page.getByRole('button', { name: view, exact: true }).click();
+    const positions = [];
+    for (const { time, name } of slots) {
+      const card = page.getByRole('button', { name: new RegExp(`${name}, ${time}, 18 min`) });
+      await expect(card).toBeVisible();
+      positions.push(
+        await card.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const timeline = element.parentElement!.getBoundingClientRect();
+          const labels = element.querySelectorAll('.timed-appointment-time, strong');
+          return {
+            top: box.top - timeline.top,
+            height: box.height,
+            left: box.left,
+            right: box.right,
+            labelsFit: Array.from(labels).every((label) => {
+              const range = document.createRange();
+              range.selectNodeContents(label);
+              const text = range.getBoundingClientRect();
+              return text.right <= box.right && text.bottom <= box.bottom;
+            }),
+          };
+        }),
+      );
+    }
+    positions.forEach((card, index) => {
+      expect(card.labelsFit).toBe(true);
+      expect(card.height).toBeCloseTo((88 * 18) / 60, 1);
+      expect(card.top - positions[0].top).toBeCloseTo((88 * 4 * index) / 60, 1);
+      if (index > 0) expect(card.left).toBeGreaterThan(positions[index - 1].right);
+    });
+  }
+});
+
 test('las tarjetas de agenda resumen el periodo visible sin incluir citas canceladas', async ({
   page,
 }) => {

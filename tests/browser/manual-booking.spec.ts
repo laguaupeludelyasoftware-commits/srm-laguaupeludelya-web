@@ -478,7 +478,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await appointment.click();
   await expect(page.getByRole('dialog').getByText('Extras: Cepillado extra')).toBeVisible();
   await expect(
-    page.getByRole('dialog').getByRole('link', { name: 'Ana de Milo (Ana)', exact: true }),
+    page.getByRole('dialog').getByRole('link', { name: 'Perfil del cliente Ana de Milo (Ana)' }),
   ).toHaveAttribute('href', '/gestion/clientes?cliente=client');
   await page.getByRole('button', { name: 'Preparar recordatorio' }).click();
   const reminder = await page

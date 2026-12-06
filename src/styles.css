@@ -3026,13 +3026,11 @@ legend {
 }
 .timed-appointment {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
+  container: appointment / size;
+  display: block;
   min-height: 0;
   overflow: hidden;
-  padding: 2px 5px;
+  padding: 1px 2px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--green, #526552);
   border-radius: 5px;
@@ -3048,17 +3046,142 @@ legend {
   background: #f5ede8;
   border-left-color: #9a6755;
 }
-.timed-appointment > * {
-  flex-shrink: 0;
+.timed-appointment-summary {
+  display: grid;
+  align-content: start;
+  height: 100%;
+  line-height: 1.15;
+}
+.timed-appointment-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.timed-appointment-summary strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.timed-appointment-summary small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.15;
+}
+@container appointment (width < 92px) or (height < 44px) {
+  .timed-appointment-summary {
+    font-size: 0.6875rem;
+  }
+  .timed-appointment-duration,
+  .timed-appointment-summary small {
+    display: none;
+  }
+}
+@container appointment (width < 42px) {
+  .timed-appointment-summary {
+    font-size: 0.625rem;
+  }
+}
+@container appointment (height < 28px) {
+  .timed-appointment-summary {
+    line-height: 1;
+  }
+  .timed-appointment-summary strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@container appointment (height < 26px) and (width >= 70px) {
+  .timed-appointment-summary {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 .timed-appointment:focus-visible {
   z-index: 1;
   outline: 2px solid var(--green, #526552);
   outline-offset: -2px;
+}
+.agenda-visit,
+.agenda-visit-actions {
+  display: grid;
+  gap: 16px;
+}
+.agenda-visit-actions:empty {
+  display: none;
+}
+.agenda-visit-summary,
+.agenda-visit-links {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.agenda-visit-summary {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #f5f7ee;
+}
+.agenda-visit-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dialog-content .agenda-visit-heading h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.agenda-visit-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.agenda-visit-facts dt,
+.agenda-visit-links small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.agenda-visit-facts dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.agenda-visit-summary p,
+.agenda-visit-actions p {
+  font-size: 0.85rem;
+}
+.agenda-visit-links {
+  background: #fff;
+}
+.agenda-visit-links a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  color: var(--green);
+  font-size: 0.875rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.agenda-visit-links a + a {
+  border-top: 1px solid var(--line);
+}
+.agenda-visit-links a:hover,
+.agenda-visit-links a:focus-visible {
+  background: #f5f7ee;
+}
+.agenda-visit-links a:focus-visible {
+  outline-offset: -2px;
+}
+.agenda-visit-links small {
+  display: block;
+  margin-top: 2px;
 }
 .timeline-empty {
   padding: 0.75rem;

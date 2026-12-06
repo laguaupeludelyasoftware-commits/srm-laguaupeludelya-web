@@ -9,6 +9,7 @@ import {
   PawPrint,
   Plus,
   ShieldCheck,
+  UserRound,
 } from 'lucide-react';
 import { PageHeading } from '../../components/layout';
 import { Button, Modal, Notice } from '../../components/ui';
@@ -208,6 +209,9 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
   const position = (minute: number) => ((minute - rangeStart) / 60) * hourHeight;
   const activeAppointment = state.appointments.find((a) => a.id === selected) ?? null;
   const storedAppointment = agenda.data?.find((a) => a.id === selected);
+  const appointmentClientPath = storedAppointment?.clientId
+    ? `/gestion/clientes?cliente=${encodeURIComponent(storedAppointment.clientId)}`
+    : undefined;
   async function updateAppointment(
     id: string,
     action: 'attendance' | 'reject' | 'treatment' | 'approve',
@@ -298,16 +302,20 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
             setSelected(appointment.id);
           }}
           aria-label={`${name}, ${time}, ${appointment.duration} min, ${statusLabels[appointment.status]}`}
+          title={`${time} · ${name}`}
         >
-          <strong>{name}</strong>
-          <small>
-            {time} · {appointment.duration} min
-          </small>
-          {view === 'day' && (
-            <small>
-              {[appointment.serviceName, appointment.clientName].filter(Boolean).join(' · ')}
-            </small>
-          )}
+          <span className="timed-appointment-summary">
+            <span className="timed-appointment-time">
+              {time}
+              <span className="timed-appointment-duration"> · {appointment.duration} min</span>
+            </span>
+            <strong>{name}</strong>
+            {view === 'day' && (
+              <small>
+                {[appointment.serviceName, appointment.clientName].filter(Boolean).join(' · ')}
+              </small>
+            )}
+          </span>
         </button>
       );
     });
@@ -569,186 +577,209 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
             appointmentTrigger.current?.focus({ preventScroll: true });
           }}
         >
-          {storedAppointment.clientId ? (
-            <>
-              <p>
-                <Link
-                  to={`/gestion/clientes?cliente=${encodeURIComponent(storedAppointment.clientId)}`}
-                >
-                  {storedAppointment.clientName}
+          <div className="agenda-visit">
+            <section className="agenda-visit-summary" aria-labelledby="agenda-visit-service">
+              <div className="agenda-visit-heading">
+                <h3 id="agenda-visit-service">{storedAppointment.serviceName}</h3>
+                <span className={`badge badge-${storedStatuses[storedAppointment.status]}`}>
+                  {storedAppointment.status === 'CANCELLED_LATE'
+                    ? 'Cancelada fuera de plazo'
+                    : statusLabels[storedStatuses[storedAppointment.status] ?? 'confirmed']}
+                </span>
+              </div>
+              <dl className="agenda-visit-facts">
+                <div>
+                  <dt>Duración</dt>
+                  <dd>{storedAppointment.duration} min</dd>
+                </div>
+                <div>
+                  <dt>Precio</dt>
+                  <dd>{bookingPrice(storedAppointment.price, storedAppointment.priceMax)}</dd>
+                </div>
+              </dl>
+              {storedAppointment.variantName && <p>Variante: {storedAppointment.variantName}</p>}
+              {!!storedAppointment.extraNames?.length && (
+                <p>Extras: {storedAppointment.extraNames.join(', ')}</p>
+              )}
+              {storedAppointment.hasKnots && (
+                <Notice>Nudos declarados. Suplemento pendiente de valorar.</Notice>
+              )}
+            </section>
+            {appointmentClientPath ? (
+              <nav className="agenda-visit-links" aria-label="Fichas de la cita">
+                <Link to={appointmentClientPath}>
+                  <UserRound size={18} aria-hidden="true" />
+                  <span>
+                    <strong>Perfil del cliente</strong>
+                    <small>{storedAppointment.clientName}</small>
+                  </span>
+                  <ChevronRight size={16} aria-hidden="true" />
                 </Link>
-              </p>
-              <p>
-                <Link
-                  to={`/gestion/clientes?cliente=${encodeURIComponent(storedAppointment.clientId)}&mascota=${encodeURIComponent(storedAppointment.petId)}`}
-                >
-                  Ficha de {storedAppointment.petName}
-                </Link>
-              </p>
-            </>
-          ) : (
-            <p>{storedAppointment.clientName}</p>
-          )}
-          <p>
-            {storedAppointment.serviceName} · {storedAppointment.duration} min ·{' '}
-            {bookingPrice(storedAppointment.price, storedAppointment.priceMax)}
-          </p>
-          {storedAppointment.variantName && <p>Variante: {storedAppointment.variantName}</p>}
-          {storedAppointment.hasKnots && <p>Nudos declarados · suplemento pendiente de valorar.</p>}
-          {!!storedAppointment.extraNames?.length && (
-            <p>Extras: {storedAppointment.extraNames.join(', ')}</p>
-          )}
-          <p>
-            {storedAppointment.status === 'CANCELLED_LATE'
-              ? 'Cancelada fuera de plazo'
-              : statusLabels[storedStatuses[storedAppointment.status] ?? 'confirmed']}
-          </p>
-          {storedAppointment.status === 'CONFIRMED' &&
-            storedAppointment.canRecordAttendance === false && (
-              <>
-                <RescheduleAppointment
-                  key={`${storedAppointment.id}-${storedAppointment.startsAt}`}
-                  id={storedAppointment.id}
-                  startsAt={storedAppointment.startsAt}
-                  today={today}
-                  onSaved={(date) => {
-                    setSelected(null);
-                    setDay(date);
-                    setRescheduleMessage('Cita reprogramada.');
-                    void Promise.all([
-                      queryClient.invalidateQueries({ queryKey: ['owner-agenda'] }),
-                      queryClient.invalidateQueries({ queryKey: ['owner-availability'] }),
-                      queryClient.invalidateQueries({ queryKey: ['online-booking-slots'] }),
-                      queryClient.invalidateQueries({ queryKey: ['online-booking-visits'] }),
-                    ]);
-                  }}
-                />
-                <WhatsAppReminder
-                  key={storedAppointment.id}
-                  phone={storedAppointment.clientPhone}
-                  petName={storedAppointment.petName}
-                  serviceName={storedAppointment.serviceName}
-                  startsAt={storedAppointment.startsAt}
-                />
-              </>
-            )}
-          {storedAppointment.status === 'ATTENDED' && storedAppointment.treatment && (
-            <TreatmentSummary treatment={storedAppointment.treatment} />
-          )}
-          {editingTreatment &&
-            (storedAppointment.status === 'ATTENDED' || storedAppointment.canRecordAttendance) && (
-              <TreatmentForm
-                key={storedAppointment.id}
-                initial={storedAppointment.treatment}
-                closingVisit={storedAppointment.status !== 'ATTENDED'}
-                saving={attendancePending}
-                onCancel={() => {
-                  setEditingTreatment(false);
-                  setAttendanceError('');
-                }}
-                onSave={(treatment, validate) => {
-                  if (storedAppointment.status === 'ATTENDED') {
-                    void updateAppointment(storedAppointment.id, 'treatment', treatment);
-                  } else {
-                    void updateAppointment(storedAppointment.id, 'attendance', {
-                      attended: true,
-                      validate,
-                      treatment,
-                    });
-                  }
-                }}
-              />
-            )}
-          {storedAppointment.status === 'ATTENDED' && !editingTreatment && (
-            <Button type="button" variant="outline" onClick={() => setEditingTreatment(true)}>
-              {storedAppointment.treatment ? 'Editar tratamiento' : 'Añadir tratamiento'}
-            </Button>
-          )}
-          {storedAppointment.canRecordAttendance && !editingTreatment && (
-            <div className="form-stack">
-              <Button disabled={attendancePending} onClick={() => setEditingTreatment(true)}>
-                Registrar asistencia
-              </Button>
-              <Button
-                variant="outline"
-                disabled={attendancePending}
-                onClick={() =>
-                  void updateAppointment(storedAppointment.id, 'attendance', {
-                    attended: false,
-                    validate: false,
-                  })
-                }
-              >
-                Marcar no presentación
-              </Button>
-            </div>
-          )}
-          {storedAppointment.status === 'PENDING' &&
-            !rejecting &&
-            storedAppointment.maintenanceExceptionRequired && (
-              <p>
-                La cita supera el plazo de la iguala. Respeta el precio si no había hueco en plazo y
-                esta es la cita disponible más cercana al cumplimiento del mes.
-              </p>
-            )}
-          {storedAppointment.status === 'PENDING' && !rejecting && (
-            <Button
-              disabled={attendancePending}
-              onClick={() =>
-                void updateAppointment(storedAppointment.id, 'approve', {
-                  respectMaintenancePrice: storedAppointment.maintenanceExceptionRequired ?? false,
-                })
-              }
-            >
-              {storedAppointment.maintenanceExceptionRequired
-                ? 'Aprobar respetando la iguala'
-                : 'Aprobar solicitud'}
-            </Button>
-          )}
-          {(storedAppointment.status === 'CONFIRMED' || storedAppointment.status === 'PENDING') &&
-            (rejecting ? (
-              <form
-                className="form-stack"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const reason = String(
-                    new FormData(event.currentTarget).get('reason') ?? '',
-                  ).trim();
-                  void updateAppointment(storedAppointment.id, 'reject', {
-                    reason,
-                  });
-                }}
-              >
-                <label htmlFor="rejection-reason">Motivo (opcional)</label>
-                <textarea id="rejection-reason" name="reason" maxLength={500} />
-                <p>
-                  Avisaremos al cliente por correo si tiene una dirección registrada. Si indicas un
-                  motivo, lo incluiremos.
-                </p>
-                <Button type="submit" variant="danger" disabled={attendancePending}>
-                  Confirmar cancelación
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={attendancePending}
-                  onClick={() => setRejecting(false)}
-                >
-                  Conservar cita
-                </Button>
-              </form>
+                {storedAppointment.petId && (
+                  <Link
+                    to={`${appointmentClientPath}&mascota=${encodeURIComponent(storedAppointment.petId)}`}
+                  >
+                    <PawPrint size={18} aria-hidden="true" />
+                    <strong>Ficha de {storedAppointment.petName}</strong>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Link>
+                )}
+              </nav>
             ) : (
-              <Button
-                variant="outline"
-                disabled={attendancePending}
-                onClick={() => setRejecting(true)}
-              >
-                {storedAppointment.status === 'PENDING'
-                  ? 'Rechazar solicitud'
-                  : 'Cancelar desde el negocio'}
-              </Button>
-            ))}
-          {attendanceError && <Notice error>{attendanceError}</Notice>}
+              <p>{storedAppointment.clientName}</p>
+            )}
+            <div className="agenda-visit-actions">
+              {storedAppointment.status === 'CONFIRMED' &&
+                storedAppointment.canRecordAttendance === false && (
+                  <>
+                    <RescheduleAppointment
+                      key={`${storedAppointment.id}-${storedAppointment.startsAt}`}
+                      id={storedAppointment.id}
+                      startsAt={storedAppointment.startsAt}
+                      today={today}
+                      onSaved={(date) => {
+                        setSelected(null);
+                        setDay(date);
+                        setRescheduleMessage('Cita reprogramada.');
+                        void Promise.all([
+                          queryClient.invalidateQueries({ queryKey: ['owner-agenda'] }),
+                          queryClient.invalidateQueries({ queryKey: ['owner-availability'] }),
+                          queryClient.invalidateQueries({ queryKey: ['online-booking-slots'] }),
+                          queryClient.invalidateQueries({ queryKey: ['online-booking-visits'] }),
+                        ]);
+                      }}
+                    />
+                    <WhatsAppReminder
+                      key={storedAppointment.id}
+                      phone={storedAppointment.clientPhone}
+                      petName={storedAppointment.petName}
+                      serviceName={storedAppointment.serviceName}
+                      startsAt={storedAppointment.startsAt}
+                    />
+                  </>
+                )}
+              {storedAppointment.status === 'ATTENDED' && storedAppointment.treatment && (
+                <TreatmentSummary treatment={storedAppointment.treatment} />
+              )}
+              {editingTreatment &&
+                (storedAppointment.status === 'ATTENDED' ||
+                  storedAppointment.canRecordAttendance) && (
+                  <TreatmentForm
+                    key={storedAppointment.id}
+                    initial={storedAppointment.treatment}
+                    closingVisit={storedAppointment.status !== 'ATTENDED'}
+                    saving={attendancePending}
+                    onCancel={() => {
+                      setEditingTreatment(false);
+                      setAttendanceError('');
+                    }}
+                    onSave={(treatment, validate) => {
+                      if (storedAppointment.status === 'ATTENDED') {
+                        void updateAppointment(storedAppointment.id, 'treatment', treatment);
+                      } else {
+                        void updateAppointment(storedAppointment.id, 'attendance', {
+                          attended: true,
+                          validate,
+                          treatment,
+                        });
+                      }
+                    }}
+                  />
+                )}
+              {storedAppointment.status === 'ATTENDED' && !editingTreatment && (
+                <Button type="button" variant="outline" onClick={() => setEditingTreatment(true)}>
+                  {storedAppointment.treatment ? 'Editar tratamiento' : 'Añadir tratamiento'}
+                </Button>
+              )}
+              {storedAppointment.canRecordAttendance && !editingTreatment && (
+                <div className="form-stack">
+                  <Button disabled={attendancePending} onClick={() => setEditingTreatment(true)}>
+                    Registrar asistencia
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={attendancePending}
+                    onClick={() =>
+                      void updateAppointment(storedAppointment.id, 'attendance', {
+                        attended: false,
+                        validate: false,
+                      })
+                    }
+                  >
+                    Marcar no presentación
+                  </Button>
+                </div>
+              )}
+              {storedAppointment.status === 'PENDING' &&
+                !rejecting &&
+                storedAppointment.maintenanceExceptionRequired && (
+                  <p>
+                    La cita supera el plazo de la iguala. Respeta el precio si no había hueco en
+                    plazo y esta es la cita disponible más cercana al cumplimiento del mes.
+                  </p>
+                )}
+              {storedAppointment.status === 'PENDING' && !rejecting && (
+                <Button
+                  disabled={attendancePending}
+                  onClick={() =>
+                    void updateAppointment(storedAppointment.id, 'approve', {
+                      respectMaintenancePrice:
+                        storedAppointment.maintenanceExceptionRequired ?? false,
+                    })
+                  }
+                >
+                  {storedAppointment.maintenanceExceptionRequired
+                    ? 'Aprobar respetando la iguala'
+                    : 'Aprobar solicitud'}
+                </Button>
+              )}
+              {(storedAppointment.status === 'CONFIRMED' ||
+                storedAppointment.status === 'PENDING') &&
+                (rejecting ? (
+                  <form
+                    className="form-stack"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const reason = String(
+                        new FormData(event.currentTarget).get('reason') ?? '',
+                      ).trim();
+                      void updateAppointment(storedAppointment.id, 'reject', {
+                        reason,
+                      });
+                    }}
+                  >
+                    <label htmlFor="rejection-reason">Motivo (opcional)</label>
+                    <textarea id="rejection-reason" name="reason" maxLength={500} />
+                    <p>
+                      Avisaremos al cliente por correo si tiene una dirección registrada. Si indicas
+                      un motivo, lo incluiremos.
+                    </p>
+                    <Button type="submit" variant="danger" disabled={attendancePending}>
+                      Confirmar cancelación
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={attendancePending}
+                      onClick={() => setRejecting(false)}
+                    >
+                      Conservar cita
+                    </Button>
+                  </form>
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled={attendancePending}
+                    onClick={() => setRejecting(true)}
+                  >
+                    {storedAppointment.status === 'PENDING'
+                      ? 'Rechazar solicitud'
+                      : 'Cancelar desde el negocio'}
+                  </Button>
+                ))}
+              {attendanceError && <Notice error>{attendanceError}</Notice>}
+            </div>
+          </div>
         </Modal>
       )}
       {booking && (
