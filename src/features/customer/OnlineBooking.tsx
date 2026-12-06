@@ -7,9 +7,11 @@ import { bookingModeFor, usePublicBusiness } from '../../data/public-business';
 import { initialLandingCopy } from '../../data/landing-copy';
 import { addDays, bookingPrice, localDate } from '../../domain/rules';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
+import { ManagementPagination } from '../management/ManagementPagination';
 import { useClientPets } from './ClientPets';
 
 const bookingSteps = ['Mascota', 'Servicio', 'Fecha y hora'] as const;
+const servicesPerPage = 4;
 const url = '/api/auth/client/appointments';
 const verifiedClientUpcomingLimit = 5;
 const madridDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
@@ -167,6 +169,7 @@ export function OnlineBooking({
   const today = madridDate.format(new Date());
   const [weekStart, setWeekStart] = useState(today);
   const [step, setStep] = useState(0);
+  const [servicePage, setServicePage] = useState<number>();
   const [summaryOpen, setSummaryOpen] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const [start, setStart] = useState('');
@@ -202,6 +205,17 @@ export function OnlineBooking({
       : service.species.some((species) => bookingModeFor(service, species) !== 'CONTACT'),
   );
   const selected = pet ? services?.find((entry) => entry.id === serviceId) : undefined;
+  const serviceCount = services?.length ?? 0;
+  const totalServicePages = Math.ceil(serviceCount / servicesPerPage);
+  const selectedServiceIndex = services?.findIndex((service) => service.id === selected?.id) ?? -1;
+  const currentServicePage = Math.min(
+    servicePage ?? Math.floor(Math.max(0, selectedServiceIndex) / servicesPerPage),
+    Math.max(0, totalServicePages - 1),
+  );
+  const pageServices = services?.slice(
+    currentServicePage * servicesPerPage,
+    (currentServicePage + 1) * servicesPerPage,
+  );
   const contactRequired =
     pet &&
     business.data?.services.some(
@@ -430,8 +444,10 @@ export function OnlineBooking({
 
   return (
     <div className="panel settings-panel booking-wizard">
-      {navigation}
-      <h1>Solicitar cita</h1>
+      <header className="booking-wizard-heading">
+        <h1>Solicitar cita</h1>
+        {navigation}
+      </header>
       {error && <Notice error>{error}</Notice>}
       {message && <Notice>{message}</Notice>}
       {emailVerified && (
@@ -472,7 +488,7 @@ export function OnlineBooking({
                   data-final-step={step === 2}
                   onSubmit={submit}
                 >
-                  <ol className="booking-progress" aria-label="Pasos de la reserva">
+                  <ol className="booking-wizard-progress" aria-label="Pasos de la reserva">
                     {bookingSteps.map((label, index) => (
                       <li key={label} aria-current={index === step ? 'step' : undefined}>
                         <span aria-hidden="true">{index + 1}</span> {label}
@@ -480,17 +496,17 @@ export function OnlineBooking({
                     ))}
                   </ol>
                   <aside
-                    className={`booking-summary ${step === 2 || summaryOpen ? 'is-expanded' : ''}`}
-                    aria-labelledby="booking-summary-title"
+                    className={`booking-wizard-summary ${step === 2 || summaryOpen ? 'is-expanded' : ''}`}
+                    aria-labelledby="booking-wizard-summary-title"
                   >
-                    <div className="booking-summary-heading">
-                      <h2 id="booking-summary-title">Tu cita</h2>
+                    <div className="booking-wizard-summary-heading">
+                      <h2 id="booking-wizard-summary-title">Tu cita</h2>
                       {step !== 2 && (
                         <button
-                          className="booking-summary-toggle"
+                          className="booking-wizard-summary-toggle"
                           type="button"
                           aria-expanded={summaryOpen}
-                          aria-controls="booking-summary-details"
+                          aria-controls="booking-wizard-summary-details"
                           onClick={() => setSummaryOpen(!summaryOpen)}
                         >
                           {summaryOpen ? 'Ocultar resumen' : 'Ver resumen'}
@@ -498,13 +514,16 @@ export function OnlineBooking({
                       )}
                     </div>
                     {step !== 2 && (
-                      <p className="booking-summary-compact">
+                      <p className="booking-wizard-summary-compact">
                         {currentQuote
                           ? bookingPrice(currentQuote.price, currentQuote.priceMax)
                           : (pet?.name ?? 'Elige una mascota')}
                       </p>
                     )}
-                    <div id="booking-summary-details" className="booking-summary-details">
+                    <div
+                      id="booking-wizard-summary-details"
+                      className="booking-wizard-summary-details"
+                    >
                       {!pet && <p>Aquí verás los detalles de tu cita a medida que avances.</p>}
                       {pet && (
                         <dl>
@@ -569,10 +588,7 @@ export function OnlineBooking({
                       )}
                     </div>
                   </aside>
-                  <section
-                    className="booking-wizard-step form-stack"
-                    aria-labelledby="booking-step-heading"
-                  >
+                  <section className="booking-wizard-step" aria-labelledby="booking-step-heading">
                     <h2 id="booking-step-heading" ref={stepHeading} tabIndex={-1}>
                       {bookingSteps[step]}
                     </h2>
@@ -587,6 +603,7 @@ export function OnlineBooking({
                               checked={petId === entry.id}
                               onChange={() => {
                                 setPet(entry.id);
+                                setServicePage(undefined);
                                 clearOptions();
                               }}
                             />
@@ -609,7 +626,7 @@ export function OnlineBooking({
                         {!!services?.length && (
                           <fieldset className="booking-options">
                             <legend>¿Qué servicio necesitas?</legend>
-                            {services.map((service) => (
+                            {pageServices?.map((service) => (
                               <label key={service.id} className="booking-option">
                                 <input
                                   type="radio"
@@ -628,6 +645,16 @@ export function OnlineBooking({
                               </label>
                             ))}
                           </fieldset>
+                        )}
+                        {totalServicePages > 1 && (
+                          <ManagementPagination
+                            page={currentServicePage}
+                            hasNext={currentServicePage + 1 < totalServicePages}
+                            onChange={setServicePage}
+                            totals={{ totalItems: serviceCount, totalPages: totalServicePages }}
+                            label="Páginas de servicios"
+                            itemNames={['servicio', 'servicios']}
+                          />
                         )}
                         {services?.length === 0 && (
                           <p>No hay servicios disponibles para reservar online para {pet?.name}.</p>

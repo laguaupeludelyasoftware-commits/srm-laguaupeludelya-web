@@ -714,11 +714,17 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
                   const reason = String(
                     new FormData(event.currentTarget).get('reason') ?? '',
                   ).trim();
-                  if (reason) void updateAppointment(storedAppointment.id, 'reject', { reason });
+                  void updateAppointment(storedAppointment.id, 'reject', {
+                    reason,
+                  });
                 }}
               >
-                <label htmlFor="rejection-reason">Motivo visible para el cliente</label>
-                <textarea id="rejection-reason" name="reason" required maxLength={500} />
+                <label htmlFor="rejection-reason">Motivo (opcional)</label>
+                <textarea id="rejection-reason" name="reason" maxLength={500} />
+                <p>
+                  Avisaremos al cliente por correo si tiene una dirección registrada. Si indicas un
+                  motivo, lo incluiremos.
+                </p>
                 <Button type="submit" variant="danger" disabled={attendancePending}>
                   Confirmar cancelación
                 </Button>

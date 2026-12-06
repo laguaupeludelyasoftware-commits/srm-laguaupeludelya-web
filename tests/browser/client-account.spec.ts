@@ -222,7 +222,16 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
     route.fulfill({
       json: {
         contact: null,
-        services: [{ id: 'bath', name: 'Baño', species: ['Perro'], price: 25, duration: 45 }],
+        services: [
+          ...Array.from({ length: 5 }, (_, index) => ({
+            id: `service-${index + 1}`,
+            name: `Servicio ${index + 1}`,
+            species: ['Perro'],
+            price: 20,
+            duration: 30,
+          })),
+          { id: 'bath', name: 'Baño', species: ['Perro'], price: 25, duration: 45 },
+        ],
       },
     }),
   );
@@ -292,6 +301,21 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await next.click();
   await expect(progress.locator('[aria-current="step"]')).toContainText('Servicio');
   await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
+  const servicePages = page.getByRole('navigation', { name: 'Páginas de servicios' });
+  await expect(servicePages.getByText('Página 2 de 2 · 6 servicios')).toBeVisible();
+  await servicePages.getByRole('button', { name: 'Anterior' }).click();
+  await expect(page.getByRole('radio')).toHaveCount(4);
+  await expect(page.getByRole('radio', { name: 'Baño' })).toHaveCount(0);
+  await servicePages.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
+  const stepBox = (await page.getByRole('region', { name: 'Servicio' }).boundingBox())!;
+  const summaryBox = (await summary.boundingBox())!;
+  if (page.viewportSize()!.width > 720) {
+    expect(summaryBox.y).toBeCloseTo(stepBox.y, 0);
+  } else {
+    expect(summaryBox.x).toBeCloseTo(stepBox.x, 0);
+    expect(summaryBox.width).toBeCloseTo(stepBox.width, 0);
+  }
   const expandSummary = page.getByRole('button', { name: 'Ver resumen' });
   if (await expandSummary.isVisible()) await expandSummary.click();
   await expect(summary.getByText('Milo', { exact: true })).toBeVisible();

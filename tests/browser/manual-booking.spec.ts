@@ -1,5 +1,47 @@
 import { expect, test } from '@playwright/test';
 
+test('avisa de las solicitudes antes de eliminar un extra del catálogo', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
+  await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/public/business', (route) =>
+    route.fulfill({ json: { services: [], contact: null } }),
+  );
+  await page.route('**/api/management/services/page?*', (route) =>
+    route.fulfill({ json: { items: [], hasNext: false } }),
+  );
+  let archived = false;
+  await page.route('**/api/management/extras', (route) =>
+    route.fulfill({
+      json: archived
+        ? []
+        : [{ id: 'brush', name: 'Cepillado', price: 5, duration: 15, active: true }],
+    }),
+  );
+  await page.route('**/api/management/extras/brush/archive-impact', (route) =>
+    route.fulfill({
+      json: [{ id: 'pending', petName: 'Milo', startsAt: '2027-01-12T10:00:00', hasEmail: true }],
+    }),
+  );
+  await page.route('**/api/management/extras/brush/archive', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ confirmedAppointmentIds: ['pending'] });
+    archived = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/gestion/servicios');
+  await page.getByRole('button', { name: 'Gestionar extras' }).click();
+  const remove = page.getByRole('button', { name: 'Eliminar Cepillado' });
+  await remove.click();
+  const dialog = page.getByRole('dialog', { name: 'Eliminar «Cepillado»' });
+  await expect(dialog.getByText(/Milo.*10:00/)).toBeVisible();
+  await expect(dialog.getByText(/por correo el motivo de la cancelación/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Conservar extra' }).click();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Eliminar extra y cancelar citas' }).click();
+  await expect(page.getByText('Extra eliminado del catálogo.')).toBeVisible();
+  await expect(remove).toHaveCount(0);
+});
+
 test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
