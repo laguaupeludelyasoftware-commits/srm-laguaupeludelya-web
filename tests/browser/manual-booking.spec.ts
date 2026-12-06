@@ -468,7 +468,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
     await page.getByRole('combobox', { name: field, exact: true }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
   };
-  await page.getByLabel('Buscar cliente por nombre, alias, teléfono o correo').fill('Ana');
+  await page.getByLabel('Buscar cliente por nombre, alias, teléfono, correo o mascota').fill('Ana');
   await expect(page.getByText('No hay clientes que coincidan con la búsqueda.')).toHaveCount(0);
   await choose('Cliente', 'Ana de Milo (Ana) · ana@example.test');
   await choose('Mascota', 'Milo');

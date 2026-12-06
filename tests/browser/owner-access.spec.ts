@@ -376,7 +376,13 @@ test('comprueba la confirmación y limpia las contraseñas después de cambiarla
 test('pagina, busca y elimina una ficha desde el directorio de clientes', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
-  const ana = { id: 'ana', name: 'Ana', email: null, hasAccount: false };
+  const ana = {
+    id: 'ana',
+    name: 'Ana',
+    email: null,
+    hasAccount: false,
+    pets: [{ id: 'kira-cat', name: 'Kira', species: 'Gato' }],
+  };
   const bea = {
     id: 'bea',
     name: 'Bea',
@@ -384,19 +390,29 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
     email: null,
     hasAccount: false,
     phone: '600555222',
+    pets: [{ id: 'kira-dog', name: 'Kira', species: 'Perro' }],
   };
   let archived = false;
   await page.route('**/api/management/clients/page?*', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const q = params.get('q');
-    const items = q ? (archived ? [] : [bea]) : params.get('page') === '1' ? [bea] : [ana];
+    const items =
+      q === 'Kira'
+        ? [ana, bea]
+        : q
+          ? archived
+            ? []
+            : [bea]
+          : params.get('page') === '1'
+            ? [bea]
+            : [ana];
     const total = q ? items.length : archived ? 1 : 2;
     return route.fulfill({
       json: {
         items,
         hasNext: !q && params.get('page') === '0' && !archived,
         totalItems: total,
-        totalPages: total,
+        totalPages: q === 'Kira' ? 1 : total,
       },
     });
   });
@@ -448,7 +464,11 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
   await expect(beaCard.locator('.client-card-contact').getByText('Nombre: Bea')).toBeVisible();
   const beaLink = beaCard.getByRole('link', { name: 'Ver ficha de Bea de Luna', exact: true });
   await expect(beaLink).toBeVisible();
-  await page.getByLabel('Buscar por nombre, alias, teléfono o correo').fill('de Luna');
+  await page.getByLabel('Buscar por nombre, alias, teléfono, correo o mascota').fill('Kira');
+  await expect(anaCard.locator('[data-species="Gato"]')).toContainText('Kira');
+  await expect(beaCard.locator('[data-species="Perro"]')).toContainText('Kira');
+  await expect(topPagination.getByText('Página 1 de 1 · 2 clientes')).toBeVisible();
+  await page.getByLabel('Buscar por nombre, alias, teléfono, correo o mascota').fill('de Luna');
   await expect(topPagination.getByText('Página 1 de 1 · 1 cliente')).toBeVisible();
   await expect(bottomPagination.getByRole('button', { name: 'Anterior' })).toBeDisabled();
   await expect(bottomPagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled();

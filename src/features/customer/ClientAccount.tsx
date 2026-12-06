@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CalendarDays, KeyRound, Mail, MailCheck, PawPrint } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { whatsappNumber } from '../../lib/whatsapp';
+import { DniField } from './DniField';
 import { Button, Field, Notice } from '../../components/ui';
 import { initialLandingCopy, landingImageSource, type LandingCopy } from '../../data/landing-copy';
 import { usePublicBusiness } from '../../data/public-business';
@@ -36,7 +38,13 @@ export function ClientAccess({
   const [activationCode, setActivationCode] = useState('');
   const [currentRegistrationStep, setRegistrationStep] = useState(1);
   const registrationStep = preview?.step ?? currentRegistrationStep;
-  const [registration, setRegistration] = useState({ name: '', email: '', password: '' });
+  const [registration, setRegistration] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    dni: '',
+    password: '',
+  });
   const [pet, setPet] = useState<PetDetails>();
   const booking = preview?.booking ?? Boolean(bookingReturnTo(state?.returnTo));
   const business = usePublicBusiness();
@@ -59,8 +67,16 @@ export function ClientAccess({
       const details = {
         name: String(data.get('name')).trim(),
         email: String(data.get('email')).trim(),
+        phone: String(data.get('phone')).trim(),
+        dni: String(data.get('dni')).trim(),
         password: String(data.get('password')),
       };
+      if (!whatsappNumber(details.phone)) {
+        setError(
+          'Introduce un teléfono válido. Si es extranjero, incluye el prefijo internacional.',
+        );
+        return;
+      }
       if (!details.name || new TextEncoder().encode(details.password).length > 72) {
         setError('Revisa tu nombre y usa una contraseña de hasta 72 bytes.');
         return;
@@ -98,6 +114,8 @@ export function ClientAccess({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: register ? registration.name : undefined,
+          phone: register ? registration.phone : undefined,
+          dni: register ? registration.dni : undefined,
           pet: register ? readPetFields(event.currentTarget) : undefined,
           email: submittedEmail,
           password: emailStep ? undefined : password,
@@ -244,6 +262,22 @@ export function ClientAccess({
               </Field>
             )}
             {!register && step !== 'email' && <p className="muted">{email}</p>}
+            {register && registrationStep === 1 && (
+              <>
+                <Field label="Teléfono de contacto" htmlFor="client-registration-phone">
+                  <input
+                    id="client-registration-phone"
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    maxLength={32}
+                    defaultValue={registration.phone}
+                    required
+                  />
+                </Field>
+                <DniField id="client-registration-dni" defaultValue={registration.dni} />
+              </>
+            )}
             {!register && step === 'code' && (
               <Field
                 label="Código de activación"
@@ -281,7 +315,7 @@ export function ClientAccess({
               </Field>
             )}
             {register && registrationStep === 2 && (
-              <PetFields species={['Perro', 'Gato']} pet={pet} />
+              <PetFields species={['Perro', 'Gato']} pet={pet} requireAge />
             )}
             {error && <Notice error>{error}</Notice>}
             <Button type="submit" className="client-access-submit" disabled={pending}>
@@ -448,7 +482,7 @@ export function ClientAccount() {
           {profile.data.emailVerified && (
             <div className="client-profile-content">
               <div id="mascotas" className="client-account-anchor">
-                <ClientPets token={token} />
+                <ClientPets token={token} inPersonValidated={profile.data.inPersonValidated} />
               </div>
               <div id="recordatorios" className="client-account-anchor">
                 <ReminderPreference token={token} />

@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Mail, Phone, Plus, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import {
+  ArrowLeft,
+  Cat,
+  Dog,
+  Mail,
+  Phone,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../../components/layout';
@@ -24,6 +34,7 @@ interface RegisteredClient {
   phone?: string;
   hasAccount?: boolean;
   inPersonValidated: boolean;
+  pets?: { id: string; name: string; species: 'Perro' | 'Gato' }[];
 }
 
 /** Directorio de clientes con cuenta web o ficha presencial. */
@@ -249,7 +260,12 @@ export function RegisteredClientsPage() {
                   )}
                 />
                 <div className="client-profile-sidebar">
-                  <ClientPets key={selected.id} token={token} clientId={selected.id} />
+                  <ClientPets
+                    key={selected.id}
+                    token={token}
+                    clientId={selected.id}
+                    inPersonValidated={selected.inPersonValidated}
+                  />
                   {selected.inPersonValidated && validationPanel}
                 </div>
                 <Modal
@@ -299,7 +315,7 @@ export function RegisteredClientsPage() {
         {!selectedId && (
           <>
             <Field
-              label="Buscar por nombre, alias, teléfono o correo"
+              label="Buscar por nombre, alias, teléfono, correo o mascota"
               htmlFor="registered-client-search"
             >
               <input
@@ -367,6 +383,22 @@ export function RegisteredClientsPage() {
                         </p>
                       )}
                     </div>
+                    {!!client.pets?.length && (
+                      <ul className="client-pet-tags" aria-label="Mascotas">
+                        {client.pets.map((pet) => {
+                          const Icon = pet.species === 'Gato' ? Cat : Dog;
+                          return (
+                            <li key={pet.id} data-species={pet.species}>
+                              <Icon size={15} aria-hidden="true" />
+                              <span>
+                                <span className="sr-only">{pet.species}: </span>
+                                {pet.name}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                     <div className="client-card-status">
                       <span className={`badge ${client.inPersonValidated ? 'badge-attended' : ''}`}>
                         {client.hasAccount === false

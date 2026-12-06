@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
+import { whatsappNumber } from '../../lib/whatsapp';
+import { DniField } from '../customer/DniField';
 import { PetFields, readPetFields, type PetDetails } from '../customer/PetForm';
 import { ownerRequest } from './OwnerAccess';
 
@@ -36,6 +38,11 @@ export function InlineBookingProfile({
     const form = event.currentTarget;
     const pet = readPetFields(form);
     const data = new FormData(form);
+    const phone = String(data.get('clientPhone') ?? '').trim();
+    if (!clientId && !whatsappNumber(phone)) {
+      setError('Introduce un teléfono válido. Si es extranjero, incluye el prefijo internacional.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -52,7 +59,8 @@ export function InlineBookingProfile({
               : {
                   name: String(data.get('clientName')).trim(),
                   email: String(data.get('clientEmail')).trim(),
-                  phone: String(data.get('clientPhone')).trim(),
+                  phone,
+                  dni: String(data.get('dni')).trim(),
                   pet,
                 },
           ),
@@ -67,7 +75,9 @@ export function InlineBookingProfile({
     } catch (failure) {
       setError(
         failure instanceof Error && 'status' in failure && failure.status === 409
-          ? 'Ya hay una ficha con ese correo. Selecciona la ficha existente.'
+          ? clientId
+            ? 'Se ha alcanzado el límite de mascotas de esta cuenta.'
+            : 'Ya hay una ficha con ese correo. Selecciona la ficha existente.'
           : 'No se pudo guardar la ficha. Revisa los datos del cliente y la mascota.',
       );
     } finally {
@@ -93,9 +103,17 @@ export function InlineBookingProfile({
                 required
               />
             </Field>
-            <Field label="Teléfono de contacto (opcional)" htmlFor="inline-client-phone">
-              <input id="inline-client-phone" name="clientPhone" type="tel" maxLength={32} />
+            <Field label="Teléfono de contacto" htmlFor="inline-client-phone">
+              <input
+                id="inline-client-phone"
+                name="clientPhone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={32}
+                required
+              />
             </Field>
+            <DniField id="inline-client-dni" />
           </>
         )}
         <fieldset className="form-stack">

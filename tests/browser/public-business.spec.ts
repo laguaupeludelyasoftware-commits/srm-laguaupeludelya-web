@@ -113,11 +113,14 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.route('**/api/auth/client/appointments', (route) => route.fulfill({ json: [] }));
   await page.getByRole('link', { name: 'Crear una cuenta' }).click();
   await page.getByLabel('Tu nombre').fill('Clara Prueba');
+  await page.getByLabel('Teléfono de contacto').fill('600123456');
+  await page.getByLabel('DNI o NIE').fill('12345678Z');
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
   await page.getByLabel('Contraseña').fill('client-test-password');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');
+  await page.getByLabel('Edad aproximada (meses)').fill('24');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);

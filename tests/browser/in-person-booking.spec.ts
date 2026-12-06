@@ -31,6 +31,7 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
       expect(input).toMatchObject({
         name: client.name,
         phone: client.phone,
+        dni: '12345678Z',
         pet: { name: 'Lúa', weight: 12 },
       });
       const pet = { ...input.pet, id: 'lua' };
@@ -87,7 +88,8 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByRole('button', { name: 'Nueva ficha de cliente' }).click();
   await page.getByLabel('Nombre del cliente').fill('Ana Pérez');
   await page.getByLabel('Correo electrónico del cliente').fill('ana@example.com');
-  await page.getByLabel('Teléfono de contacto (opcional)').fill('600123456');
+  await page.getByLabel('Teléfono de contacto').fill('600123456');
+  await page.getByLabel('DNI o NIE').fill('12345678Z');
   await page.getByLabel('¿Cómo se llama?').fill('Lúa');
   await page.getByLabel('Peso aproximado (kg)').fill('12');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
@@ -139,7 +141,8 @@ test('da de alta un cliente y su mascota desde el directorio', async ({ page }) 
     expect(route.request().postDataJSON()).toMatchObject({
       name: client.name,
       email: client.email,
-      phone: '',
+      phone: '600123456',
+      dni: '12345678Z',
       pet: { name: pet.name, weight: pet.weight },
     });
     return route.fulfill({ status: 201, json: { client, pet } });
@@ -157,6 +160,9 @@ test('da de alta un cliente y su mascota desde el directorio', async ({ page }) 
   const form = page.getByRole('dialog', { name: 'Nuevo cliente' });
   await form.getByLabel('Nombre del cliente').fill(client.name);
   await form.getByLabel('Correo electrónico del cliente').fill(client.email);
+  await expect(form.getByLabel('Teléfono de contacto')).toHaveAttribute('required', '');
+  await form.getByLabel('Teléfono de contacto').fill('600123456');
+  await form.getByLabel('DNI o NIE').fill('12345678Z');
   await form.getByLabel(/se llama/).fill(pet.name);
   await form.getByLabel('Peso aproximado (kg)').fill(String(pet.weight));
   await form.getByLabel('Raza', { exact: true }).fill('Mestizo');

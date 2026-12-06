@@ -165,7 +165,7 @@ export function ManualBooking({
           <fieldset disabled={saving} className="form-stack">
             {profileMessage && <Notice>{profileMessage}</Notice>}
             <Field
-              label="Buscar cliente por nombre, alias, teléfono o correo"
+              label="Buscar cliente por nombre, alias, teléfono, correo o mascota"
               htmlFor="booking-client-search"
             >
               <input

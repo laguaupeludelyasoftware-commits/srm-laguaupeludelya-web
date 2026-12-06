@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, HeartPulse, Save, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
@@ -169,6 +169,7 @@ const historyLabels: Record<string, string> = {
 };
 
 export function ManagementPetProfile({ path, petId }: { path: string; petId: string }) {
+  const queryClient = useQueryClient();
   const history = useQuery({
     queryKey: ['management-pet-history', path],
     gcTime: 0,
@@ -182,6 +183,9 @@ export function ManagementPetProfile({ path, petId }: { path: string; petId: str
           path={`${path}/details`}
           title="Edad y salud"
           icon={HeartPulse}
+          onSaved={() => {
+            void queryClient.invalidateQueries({ queryKey: ['client-pets'] });
+          }}
           read={(data) => ({
             ageMonths: data.get('age') === '' ? null : Number(data.get('age')),
             healthNotes: String(data.get('health')),

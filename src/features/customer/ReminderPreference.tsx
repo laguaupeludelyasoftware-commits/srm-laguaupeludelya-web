@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FormEvent } from 'react';
 import { Bell, MessageCircle } from 'lucide-react';
-import { Button, Field, Notice } from '../../components/ui';
+import { Button, Notice } from '../../components/ui';
 
 type Preference = { phone: string; optedIn: boolean };
 const path = '/api/auth/client/whatsapp-reminders';
@@ -19,25 +18,20 @@ export function ReminderPreference({ token }: { token: string }) {
     },
   });
   const save = useMutation({
-    mutationFn: async (value: Preference): Promise<Preference> => {
+    mutationFn: async (optedIn: boolean): Promise<Preference> => {
       const response = await fetch(path, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(value),
+        body: JSON.stringify({ optedIn }),
       });
       if (response.status === 400)
-        throw new Error('Introduce un teléfono válido para activar los avisos.');
+        throw new Error('Pide a la peluquería que revise el teléfono de tu cuenta.');
       if (!response.ok) throw new Error('No se pudieron guardar tus preferencias.');
       return response.json();
     },
     onSuccess: (value) => client.setQueryData(key, value),
   });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    save.mutate({ phone: String(data.get('phone') ?? ''), optedIn: data.has('optedIn') });
-  }
+  const current = preference.data;
 
   return (
     <section className="panel profile-reminders" aria-labelledby="profile-whatsapp">
@@ -47,11 +41,11 @@ export function ReminderPreference({ token }: { token: string }) {
         </span>
         <h2 id="profile-whatsapp">Avisos por WhatsApp</h2>
       </div>
-      <p>Recibe un recordatorio de tus próximas citas en el teléfono que elijas.</p>
-      {preference.data && (
-        <p className="profile-reminder-status" data-enabled={preference.data.optedIn}>
+      <p>Recibe un recordatorio de tus próximas citas en el teléfono de tu cuenta.</p>
+      {current && (
+        <p className="profile-reminder-status" data-enabled={current.optedIn}>
           <Bell size={15} aria-hidden="true" />
-          {preference.data.optedIn ? 'Avisos activados' : 'Avisos desactivados'}
+          {current.optedIn ? 'Avisos activados' : 'Avisos desactivados'}
         </p>
       )}
       {preference.isPending && <p role="status">Cargando preferencias…</p>}
@@ -63,35 +57,28 @@ export function ReminderPreference({ token }: { token: string }) {
           </Button>
         </>
       )}
-      {preference.data && (
-        <form
-          className="form-stack"
-          onSubmit={submit}
-          key={`${preference.data.phone}-${preference.data.optedIn}`}
-        >
-          <Field
-            label="Teléfono para recordatorios"
-            htmlFor="reminder-phone"
-            hint="Si tu número no es español, incluye el prefijo internacional."
-          >
-            <input
-              id="reminder-phone"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              maxLength={32}
-              defaultValue={preference.data.phone ? `+${preference.data.phone}` : ''}
-            />
-          </Field>
-          <label className="checkbox-line">
-            <input type="checkbox" name="optedIn" defaultChecked={preference.data.optedIn} />
-            Este es mi número y acepto recibir recordatorios de mis citas por WhatsApp.
-          </label>
-          <Button type="submit" disabled={save.isPending}>
-            Guardar preferencias
-          </Button>
-        </form>
-      )}
+      {current &&
+        (current.phone ? (
+          <div className="form-stack">
+            <p>
+              {current.optedIn
+                ? `Enviaremos tus avisos al +${current.phone}.`
+                : `Al activar los avisos, aceptas recibir recordatorios por WhatsApp en el +${current.phone}.`}
+            </p>
+            <Button
+              type="button"
+              variant={current.optedIn ? 'outline' : 'default'}
+              disabled={save.isPending}
+              onClick={() => save.mutate(!current.optedIn)}
+            >
+              {current.optedIn ? 'Desactivar avisos' : 'Aceptar y activar avisos'}
+            </Button>
+          </div>
+        ) : (
+          <Notice>
+            Pide a la peluquería que revise el teléfono de tu cuenta para activar los avisos.
+          </Notice>
+        ))}
       {save.isError && <Notice error>{save.error.message}</Notice>}
       {save.isSuccess && <Notice>Preferencias guardadas.</Notice>}
     </section>

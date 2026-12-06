@@ -5,12 +5,13 @@ import { SelectField } from '../../components/SelectField';
 import { useDemo } from '../../data/demo-store';
 import type { Pet, Species } from '../../domain/models';
 
-export type PetDetails = Omit<Pet, 'id' | 'clientId'>;
+export type PetDetails = Omit<Pet, 'id' | 'clientId'> & { ageMonths?: number | null };
 export const coatOptions = ['Corto', 'Medio', 'Largo', 'Doble capa', 'Rizado', 'Duro', 'No lo sé'];
 
 /** Lee los campos que comparten el alta real y el formulario de demostración. */
 export function readPetFields(form: HTMLFormElement): PetDetails {
   const data = new FormData(form);
+  const ageMonths = data.get('ageMonths');
   return {
     name: String(data.get('name')).trim(),
     species: String(data.get('species')) as Species,
@@ -18,6 +19,7 @@ export function readPetFields(form: HTMLFormElement): PetDetails {
     breed: String(data.get('breed')).trim(),
     coat: String(data.get('coat')),
     notes: String(data.get('notes')).trim(),
+    ...(ageMonths ? { ageMonths: Number(ageMonths) } : {}),
   };
 }
 
@@ -63,10 +65,12 @@ export function PetFields({
   species,
   pet,
   styledSelect = false,
+  requireAge = false,
 }: {
   species: Species[];
   pet?: PetDetails;
   styledSelect?: boolean;
+  requireAge?: boolean;
 }) {
   function petSelect(name: 'species' | 'coat', choices: readonly string[], defaultValue?: string) {
     const id = `pet-${name}`;
@@ -108,6 +112,20 @@ export function PetFields({
           />
         </Field>
       </div>
+      {requireAge && (
+        <Field label="Edad aproximada (meses)" htmlFor="pet-age">
+          <input
+            id="pet-age"
+            name="ageMonths"
+            type="number"
+            min={0}
+            max={2147483647}
+            step={1}
+            required
+            defaultValue={pet?.ageMonths ?? ''}
+          />
+        </Field>
+      )}
       <div className="form-grid">
         <Field label="Raza" htmlFor="pet-breed" hint="Si es mestizo, indica Mestizo.">
           <input

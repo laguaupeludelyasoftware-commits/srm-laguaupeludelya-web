@@ -34,15 +34,19 @@ export function ClientPets({
   token,
   clientId,
   selectedPetId,
+  inPersonValidated = false,
 }: {
   token: string;
   clientId?: string;
   selectedPetId?: string;
+  inPersonValidated?: boolean;
 }) {
   const queryClient = useQueryClient();
   const petsUrl = petsPath(clientId);
   const queryKey = ['client-pets', petsUrl, token];
   const pets = useClientPets(token, clientId);
+  const limit = inPersonValidated ? 15 : 3;
+  const atLimit = pets.data != null && pets.data.length >= limit;
   const [editing, setEditing] = useState<ClientPet | 'new' | null>(null);
   const [removing, setRemoving] = useState<ClientPet | null>(null);
   const [saving, setSaving] = useState(false);
@@ -75,7 +79,11 @@ export function ClientPets({
         return;
       }
       if (response.status === 409) {
-        setError('Esta mascota tiene una cita activa. Podrás editarla cuando termine.');
+        setError(
+          current
+            ? 'Esta mascota tiene una cita activa. Podrás editarla cuando termine.'
+            : 'Se ha alcanzado el límite de mascotas de esta cuenta.',
+        );
         void pets.refetch();
         return;
       }
@@ -91,6 +99,10 @@ export function ClientPets({
         ),
       );
       void queryClient.invalidateQueries({ queryKey });
+      if (clientId) {
+        void queryClient.invalidateQueries({ queryKey: ['registered-clients'] });
+        void queryClient.invalidateQueries({ queryKey: ['booking-clients'] });
+      }
       setEditing(null);
       setMessage(current ? 'Mascota actualizada.' : 'Mascota añadida.');
     } catch {
@@ -158,10 +170,13 @@ export function ClientPets({
             {managementOverview && <PawPrint aria-hidden="true" />}
             {clientId ? 'Mascotas' : 'Mis mascotas'}
           </h2>
-          <Button type="button" onClick={() => open('new')} disabled={!pets.isSuccess}>
+          <Button type="button" onClick={() => open('new')} disabled={!pets.isSuccess || atLimit}>
             <Plus size={17} /> Añadir mascota
           </Button>
         </div>
+      )}
+      {!selectedPetId && atLimit && (
+        <Notice>Se ha alcanzado el límite de {limit} mascotas de esta cuenta.</Notice>
       )}
       {message && <Notice>{message}</Notice>}
       {pets.isPending && (
@@ -197,6 +212,7 @@ export function ClientPets({
                 {pet.species} · {pet.weight.toLocaleString('es-ES')} kg · Pelaje: {pet.coat}
               </p>
               {pet.breed && <p>Raza: {pet.breed}</p>}
+              {pet.ageMonths != null && <p>Edad aproximada: {pet.ageMonths} meses</p>}
               {pet.notes && <p>{pet.notes}</p>}
             </>
           );
@@ -224,6 +240,7 @@ export function ClientPets({
                     {pet.breed && ` · ${pet.breed}`}
                   </p>
                   <p>Pelaje: {pet.coat}</p>
+                  {pet.ageMonths != null && <p>Edad aproximada: {pet.ageMonths} meses</p>}
                   {pet.notes && <p>{pet.notes}</p>}
                 </div>
                 <div className="management-pet-actions">

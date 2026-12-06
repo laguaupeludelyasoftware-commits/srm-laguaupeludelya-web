@@ -3424,6 +3424,33 @@ td > small {
 .client-card-status {
   padding-bottom: 10px;
 }
+.client-pet-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.client-pet-tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #e8efdf;
+  color: #43583d;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.client-pet-tags li[data-species='Gato'] {
+  background: #eee5f4;
+  color: #604675;
+}
+.client-pet-tags svg {
+  flex-shrink: 0;
+}
 .client-card-status .badge {
   white-space: normal;
 }

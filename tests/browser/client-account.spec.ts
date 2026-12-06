@@ -77,7 +77,8 @@ test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => 
     weight: 4,
     coat: 'Corto',
   };
-  let pets = [dog, cat];
+  const third = { ...cat, id: 'lua', name: 'Lúa' };
+  let pets = [dog, cat, third];
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
   await page.route('**/api/auth/client/me', (route) =>
     route.fulfill({ json: { name: 'Clara', email: 'clara@example.test', emailVerified: true } }),
@@ -85,7 +86,7 @@ test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => 
   await page.route('**/api/auth/client/pets', (route) => route.fulfill({ json: pets }));
   await page.route('**/api/auth/client/pets/nube', (route) => {
     expect(route.request().method()).toBe('DELETE');
-    pets = [dog];
+    pets = [dog, third];
     return route.fulfill({ status: 204 });
   });
   await page.route('**/api/auth/client/whatsapp-reminders', (route) =>
@@ -93,6 +94,11 @@ test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => 
   );
   await page.goto('/mi-espacio');
   await expect(page.getByRole('link', { name: 'Solicitar cita' })).toBeVisible();
+  const addPet = page.getByRole('button', { name: 'Añadir mascota' });
+  await expect(addPet).toBeDisabled();
+  await expect(
+    page.getByText('Se ha alcanzado el límite de 3 mascotas de esta cuenta.'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar a Milo' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Eliminar a Milo' })).toBeDisabled();
   await page.getByRole('button', { name: 'Editar a Nube' }).click();
@@ -102,6 +108,7 @@ test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => 
   await page.getByRole('dialog').getByRole('button', { name: 'Eliminar mascota' }).click();
   await expect(page.getByText('Mascota eliminada.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nube' })).toHaveCount(0);
+  await expect(addPet).toBeEnabled();
 });
 
 test('desactiva el reenvío hasta que transcurre la espera indicada por el servidor', async ({
@@ -364,12 +371,12 @@ test('mantiene el perfil visible y bloquea sus funciones hasta verificar el corr
   page,
 }) => {
   let emailVerified = false;
-  let preference = { phone: '', optedIn: false };
+  let preference = { phone: '34600123456', optedIn: false };
   await page.route('**/api/auth/client/whatsapp-reminders', (route) => {
     expect(emailVerified).toBe(true);
     if (route.request().method() === 'PUT') {
-      expect(route.request().postDataJSON()).toEqual({ phone: '600 123 456', optedIn: true });
-      preference = { phone: '34600123456', optedIn: true };
+      expect(route.request().postDataJSON()).toEqual({ optedIn: !preference.optedIn });
+      preference = { ...preference, optedIn: !preference.optedIn };
     }
     return route.fulfill({ json: preference });
   });
@@ -378,11 +385,14 @@ test('mantiene el perfil visible y bloquea sus funciones hasta verificar el corr
     expect(route.request().postDataJSON()).toEqual({
       name: 'Clara Prueba',
       email: 'clara@example.com',
+      phone: '600 123 456',
+      dni: '12345678Z',
       password: 'client-test-password',
       pet: {
         name: 'Milo',
         species: 'Perro',
         weight: 6,
+        ageMonths: 24,
         breed: 'Mestizo',
         coat: 'No lo sé',
         notes: '',
@@ -408,12 +418,25 @@ test('mantiene el perfil visible y bloquea sus funciones hasta verificar el corr
   await page.getByLabel('Tu nombre').fill('Clara Prueba');
   await page.getByLabel('Correo electrónico').fill('clara@example.com');
   await page.getByLabel('Contraseña').fill('client-test-password');
+  await expect(page.getByLabel('Teléfono de contacto')).toHaveAttribute('required', '');
+  await page.getByLabel('Teléfono de contacto').fill('600 123 456');
+  const dni = page.getByLabel('DNI o NIE');
+  await expect(dni).toHaveAttribute('required', '');
+  await dni.fill('A');
+  expect(await dni.evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(
+    true,
+  );
+  await dni.fill('12345678A');
+  expect(await dni.evaluate((input: HTMLInputElement) => input.validity.customError)).toBe(true);
+  await dni.fill('12345678Z');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(
     page.getByRole('heading', { name: 'Paso 2 de 2 · Tu primera mascota' }),
   ).toBeVisible();
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');
+  await expect(page.getByLabel('Edad aproximada (meses)')).toHaveAttribute('required', '');
+  await page.getByLabel('Edad aproximada (meses)').fill('24');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
@@ -461,9 +484,12 @@ test('mantiene el perfil visible y bloquea sus funciones hasta verificar el corr
   await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toHaveCount(0);
   emailVerified = true;
   await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toBeVisible();
-  await page.getByLabel('Teléfono para recordatorios').fill('600 123 456');
-  await page.getByLabel(/acepto recibir recordatorios/).check();
-  await page.getByRole('button', { name: 'Guardar preferencias' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Avisos por WhatsApp' }).getByRole('textbox'),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Aceptar y activar avisos' }).click();
   await expect(page.getByText('Preferencias guardadas.')).toBeVisible();
   await expect(page.getByText('Avisos activados')).toBeVisible();
+  await page.getByRole('button', { name: 'Desactivar avisos' }).click();
+  await expect(page.getByText('Avisos desactivados')).toBeVisible();
 });
