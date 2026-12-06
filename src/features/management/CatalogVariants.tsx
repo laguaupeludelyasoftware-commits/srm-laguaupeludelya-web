@@ -23,7 +23,13 @@ type Rule = {
 };
 type Variant = { id: string; rule: Rule };
 
-export function CatalogVariants({ service, onClose }: { service: Service; onClose: () => void }) {
+export function CatalogVariants({
+  service,
+  onClose,
+}: {
+  service: Service & { requiresMatchingTariff?: boolean; maintenanceBaseId?: string | null };
+  onClose: () => void;
+}) {
   const path = `/api/management/services/${encodeURIComponent(service.id)}/variants`;
   const [editing, setEditing] = useState<Variant | 'new' | 'example'>();
   const variants = useQuery({
@@ -77,24 +83,24 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
       priority: Number(data.get('priority')),
       price: Number(data.get('price')),
       priceMax: optionalNumber('priceMax'),
-      duration: Number(data.get('duration')),
+      duration: service.maintenanceBaseId ? (initial?.duration ?? 1) : Number(data.get('duration')),
       active: data.has('active'),
     });
   }
 
   return (
     <CatalogWorkspace
-      title={`Ajustes por mascota · ${service.name}`}
-      description="Cambia automáticamente el precio o la duración del servicio según el peso, la raza o el pelaje. Por ejemplo, un baño puede durar más para un perro de pelo largo."
+      title={`Tarifas por mascota · ${service.name}`}
+      description="La reserva aplica automáticamente la tarifa publicada que corresponda al peso, el manto y la raza de la mascota."
       onBack={onClose}
       busy={save.isPending}
     >
-      {variants.isPending && <p role="status">Cargando ajustes…</p>}
-      {variants.isError && <Notice error>No se pudieron consultar los ajustes.</Notice>}
+      {variants.isPending && <p role="status">Cargando tarifas…</p>}
+      {variants.isError && <Notice error>No se pudieron consultar las tarifas.</Notice>}
       {!editing ? (
         <div className="form-stack">
           {variants.data?.length === 0 && (
-            <p>Las reservas usan ahora el precio y la duración base del servicio.</p>
+            <p>Añade una tarifa para definir el precio y la duración de una combinación.</p>
           )}
           {variants.data?.map((variant) => (
             <div className="catalog-option-row" key={variant.id}>
@@ -104,7 +110,10 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
                   {euros(variant.rule.price)}
                   {variant.rule.priceMax != null && ` – ${euros(variant.rule.priceMax)}`}
                   {' · '}
-                  {variant.rule.duration} min · Prioridad {variant.rule.priority} ·{' '}
+                  {service.maintenanceBaseId
+                    ? 'Duración del servicio habitual'
+                    : `${variant.rule.duration} min`}{' '}
+                  · Prioridad {variant.rule.priority} ·{' '}
                   {variant.rule.active ? 'Publicado' : 'Desactivado'}
                 </p>
               </div>
@@ -127,7 +136,7 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
               setEditing('new');
             }}
           >
-            Nuevo ajuste
+            Nueva tarifa
           </Button>
           <Button
             type="button"
@@ -142,7 +151,7 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
         </div>
       ) : (
         <form className="form-stack" onSubmit={submit} key={current?.id ?? String(editing)}>
-          <Field label="Nombre del ajuste" htmlFor="variant-name">
+          <Field label="Nombre de la tarifa" htmlFor="variant-name">
             <input
               id="variant-name"
               name="name"
@@ -228,7 +237,9 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
                 max="99999999.99"
                 step="0.01"
                 required
-                defaultValue={initial?.price ?? service.price}
+                defaultValue={
+                  initial?.price ?? (service.requiresMatchingTariff ? undefined : service.price)
+                }
               />
             </Field>
             <Field
@@ -246,30 +257,37 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
                 defaultValue={initial?.priceMax ?? ''}
               />
             </Field>
-            <Field label="Duración (minutos)" htmlFor="variant-duration">
-              <input
-                id="variant-duration"
-                name="duration"
-                type="number"
-                min="1"
-                max="1440"
-                required
-                defaultValue={initial?.duration ?? Math.min(service.duration, 1440)}
-              />
-            </Field>
+            {service.maintenanceBaseId ? (
+              <p>La duración se toma de la tarifa del servicio habitual.</p>
+            ) : (
+              <Field label="Duración (minutos)" htmlFor="variant-duration">
+                <input
+                  id="variant-duration"
+                  name="duration"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  required
+                  defaultValue={
+                    initial?.duration ??
+                    (service.requiresMatchingTariff ? undefined : Math.min(service.duration, 1440))
+                  }
+                />
+              </Field>
+            )}
           </div>
           <label className="checkbox-line">
             <input type="checkbox" name="active" defaultChecked={initial?.active ?? false} />{' '}
-            Publicar ajuste
+            Publicar tarifa
           </label>
           {save.isError && (
             <Notice error>
-              No se pudo guardar el ajuste. Revisa los límites, el precio y que la prioridad sea
+              No se pudo guardar la tarifa. Revisa los límites, el precio y que la prioridad sea
               única.
             </Notice>
           )}
           <Button type="submit" disabled={save.isPending}>
-            Guardar ajuste
+            Guardar tarifa
           </Button>
           <Button
             type="button"
@@ -277,7 +295,7 @@ export function CatalogVariants({ service, onClose }: { service: Service; onClos
             disabled={save.isPending}
             onClick={() => setEditing(undefined)}
           >
-            Volver a ajustes
+            Volver a tarifas
           </Button>
         </form>
       )}

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Button, Notice } from '../../components/ui';
 import { bookingPrice, euros } from '../../domain/rules';
 
@@ -7,12 +8,15 @@ type Quote = {
   price: number;
   priceMax?: number | null;
   variantName?: string | null;
+  appliedTariff?: { name: string; price: number; priceMax: number | null; duration: number } | null;
   duration: number;
   knotMinutes?: number;
   requiresApproval?: boolean;
   maintenanceUntil?: string | null;
   availableExtras: Extra[];
 };
+
+class BookingNeedsReview extends Error {}
 
 export function bookingParams(values: Record<string, string>, extras: string[], hasKnots = false) {
   const params = new URLSearchParams(values);
@@ -44,7 +48,10 @@ export function useBookingQuote(
         headers: { Authorization: `Bearer ${token}` },
       });
       if (response.status === 422) {
-        throw new Error('Contacta con Nazaret si desconoces la raza y el manto de tu perro.');
+        const detail = await response.json().catch(() => null);
+        throw new BookingNeedsReview(
+          detail?.message ?? 'No hay una tarifa disponible para esta mascota.',
+        );
       }
       if (!response.ok) throw new Error('No se pudo calcular el precio y la duración.');
       return response.json();
@@ -58,13 +65,27 @@ export function BookingExtras({
   onChange,
   hasKnots,
   onKnotsChange,
+  showContact = false,
 }: {
   quote: ReturnType<typeof useBookingQuote>;
   selected: string[];
   onChange: (ids: string[]) => void;
   hasKnots: boolean;
   onKnotsChange: (checked: boolean) => void;
+  showContact?: boolean;
 }) {
+  if (quote.error instanceof BookingNeedsReview) {
+    return (
+      <Notice>
+        {quote.error.message}{' '}
+        {showContact && (
+          <Link className="inline-link" to="/#contacto">
+            Consultar con Nazaret
+          </Link>
+        )}
+      </Notice>
+    );
+  }
   if (quote.isError)
     return (
       <>
@@ -87,9 +108,20 @@ export function BookingExtras({
       </>
     );
   if (!quote.data) return <p role="status">Calculando precio y duración…</p>;
+  const tariff = quote.data.appliedTariff;
   return (
     <>
-      {quote.data.variantName && <p>Variante aplicada: {quote.data.variantName}</p>}
+      {tariff ? (
+        <div className="booking-applied-tariff">
+          <strong>Tarifa aplicada</strong>
+          <span>{tariff.name}</span>
+          <span>
+            {bookingPrice(tariff.price, tariff.priceMax)} · {tariff.duration} min
+          </span>
+        </div>
+      ) : (
+        quote.data.variantName && <p>Variante aplicada: {quote.data.variantName}</p>
+      )}
       {!!quote.data.knotMinutes && (
         <div>
           <label className="checkbox-line">

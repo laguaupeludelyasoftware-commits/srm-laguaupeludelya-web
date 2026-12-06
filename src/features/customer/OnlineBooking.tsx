@@ -296,6 +296,8 @@ export function OnlineBooking({
       });
       if (result.status === 428) throw new Error('Verifica tu correo antes de reservar.');
       if (result.status === 403) throw new Error('Contacta con Nazaret para revisar tu cuenta.');
+      if (result.status === 422)
+        throw new Error('Consulta con Nazaret para confirmar la tarifa de esta mascota.');
       if (result.status === 409)
         throw new Error('La cita o el hueco ya no están disponibles. Revisa tus citas.');
       if (!result.ok) throw new Error('No se pudo completar la operación.');
@@ -540,6 +542,7 @@ export function OnlineBooking({
                             <div>
                               <dt>Servicio</dt>
                               <dd>{selected.name}</dd>
+                              {currentQuote?.variantName && <dd>{currentQuote.variantName}</dd>}
                               {quote.data?.availableExtras
                                 .filter((extra) => extraIds.includes(extra.id))
                                 .map((extra) => (
@@ -668,6 +671,7 @@ export function OnlineBooking({
                         {canQuote && (
                           <BookingExtras
                             quote={quote}
+                            showContact
                             selected={extraIds}
                             hasKnots={hasKnots}
                             onKnotsChange={(checked) => {

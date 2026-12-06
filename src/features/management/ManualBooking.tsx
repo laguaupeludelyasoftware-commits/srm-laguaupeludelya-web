@@ -247,9 +247,9 @@ export function ManualBooking({
                   setStart('');
                 }}
                 placeholder="Selecciona un servicio"
-                options={(services ?? []).map(({ id, name, duration }) => ({
+                options={(services ?? []).map(({ id, name, duration, requiresMatchingTariff }) => ({
                   value: id,
-                  label: `${name} · ${duration} min`,
+                  label: requiresMatchingTariff ? name : `${name} · ${duration} min`,
                 }))}
               />
             </Field>

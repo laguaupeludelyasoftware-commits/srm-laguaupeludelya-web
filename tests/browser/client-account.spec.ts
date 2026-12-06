@@ -239,7 +239,14 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
             price: 20,
             duration: 30,
           })),
-          { id: 'bath', name: 'Baño', species: ['Perro'], price: 25, duration: 45 },
+          {
+            id: 'bath',
+            name: 'Baño',
+            species: ['Perro'],
+            price: 60,
+            duration: 90,
+            requiresMatchingTariff: true,
+          },
         ],
       },
     }),
@@ -247,11 +254,20 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   const startsAt = '2027-01-12T10:00:00';
   let booked = false;
   await page.route('**/api/auth/client/appointments/quote?*', (route) => {
-    const withExtra = new URL(route.request().url()).searchParams.has('extraIds', 'brush');
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('serviceId') === 'service-1') {
+      return route.fulfill({
+        status: 422,
+        json: { message: 'No hay una tarifa publicada que coincida con esta mascota.' },
+      });
+    }
+    const withExtra = params.has('extraIds', 'brush');
     return route.fulfill({
       json: {
         price: withExtra ? 30 : 25,
         duration: withExtra ? 55 : 45,
+        variantName: 'Pelo corto',
+        appliedTariff: { name: 'Pelo corto', price: 25, duration: 45 },
         availableExtras: [{ id: 'brush', name: 'Cepillado', price: 5, duration: 10, active: true }],
       },
     });
@@ -315,8 +331,12 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await servicePages.getByRole('button', { name: 'Anterior' }).click();
   await expect(page.getByRole('radio')).toHaveCount(4);
   await expect(page.getByRole('radio', { name: 'Baño' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Servicio 1', exact: true }).check();
+  await expect(page.getByRole('link', { name: 'Consultar con Nazaret' })).toBeVisible();
+  await expect(next).toBeDisabled();
   await servicePages.getByRole('button', { name: 'Siguiente' }).click();
-  await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Baño' }).check();
+  await expect(page.getByText('Tarifa aplicada', { exact: true })).toBeVisible();
   const stepBox = (await page.getByRole('region', { name: 'Servicio' }).boundingBox())!;
   const summaryBox = (await summary.boundingBox())!;
   if (page.viewportSize()!.width > 720) {

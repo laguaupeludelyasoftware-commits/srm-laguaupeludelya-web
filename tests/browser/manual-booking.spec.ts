@@ -261,11 +261,18 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
   expect(await title.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });
 
-test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', async ({
-  page,
-}) => {
+test('configura un servicio por tarifas y guarda un ejemplo desactivado', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
+  let requiresMatchingTariff = false;
+  await page.route('**/api/management/services', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/management/extras', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/management/services/bath', (route) => {
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().postDataJSON()).toMatchObject({ requiresMatchingTariff: true });
+    requiresMatchingTariff = true;
+    return route.fulfill({ status: 200, json: {} });
+  });
   await page.route('**/api/management/services/page?*', (route) =>
     route.fulfill({
       json: {
@@ -277,6 +284,7 @@ test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', 
             description: '',
             price: 25,
             duration: 45,
+            requiresMatchingTariff,
             species: ['Perro'],
             active: true,
           },
@@ -300,8 +308,15 @@ test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', 
     return route.fulfill({ json: saved ? [{ id: 'variant', rule: saved }] : [] });
   });
   await page.goto('/gestion/servicios');
-  await page.getByRole('button', { name: 'Ajustes por mascota' }).click();
-  await expect(page.getByText(/Cambia automáticamente el precio o la duración/)).toBeVisible();
+  await page.getByRole('button', { name: 'Editar servicio' }).click();
+  await page.getByLabel('Usar solo tarifas por peso, manto o raza').check();
+  await expect(page.getByLabel('Precio base (€)')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Guardar servicio' }).click();
+  await expect(page.getByText('Precio y duración según la tarifa de la mascota')).toBeVisible();
+  await page.getByRole('button', { name: 'Tarifas por mascota' }).click();
+  await expect(
+    page.getByText(/La reserva aplica automáticamente la tarifa publicada/),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
   const coat = page.getByRole('combobox', { name: 'Tipo de manto' });
   await coat.press('ArrowDown');
@@ -313,10 +328,10 @@ test('carga un ejemplo editable de ajuste por mascota y lo guarda desactivado', 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(coat).toBeFocused();
-  await expect(page.getByLabel('Publicar ajuste')).not.toBeChecked();
+  await expect(page.getByLabel('Publicar tarifa')).not.toBeChecked();
   expect(saved).toBeUndefined();
-  await page.getByLabel('Nombre del ajuste').fill('Tramo largo');
-  await page.getByRole('button', { name: 'Guardar ajuste' }).click();
+  await page.getByLabel('Nombre de la tarifa').fill('Tramo largo');
+  await page.getByRole('button', { name: 'Guardar tarifa' }).click();
   await expect(page.getByText('Tramo largo')).toBeVisible();
   await expect(page.getByText(/Prioridad 10 · Desactivado/)).toBeVisible();
 });

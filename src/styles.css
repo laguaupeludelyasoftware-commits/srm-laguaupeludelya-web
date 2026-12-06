@@ -530,6 +530,15 @@ legend {
   display: block;
   margin-top: 3px;
 }
+.booking-applied-tariff {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f1f5ea;
+  overflow-wrap: anywhere;
+}
 .booking-wizard-summary {
   grid-area: summary;
   overflow-wrap: anywhere;

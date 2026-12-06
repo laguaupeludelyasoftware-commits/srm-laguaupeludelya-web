@@ -36,6 +36,7 @@ type ManagedService = Service & {
   maintenanceDays?: number;
   displayOrder?: number;
   featured?: boolean;
+  requiresMatchingTariff?: boolean;
 };
 
 /** Catálogo de gestión que publica los servicios disponibles en la web. */
@@ -68,7 +69,8 @@ export function CatalogPage() {
   });
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [showExtras, setShowExtras] = useState(false);
-  const [variantService, setVariantService] = useState<Service | null>(null);
+  const [variantService, setVariantService] = useState<ManagedService | null>(null);
+  const [requiresMatchingTariff, setRequiresMatchingTariff] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -97,6 +99,7 @@ export function CatalogPage() {
     setRemovalError('');
     setConfirmingRemoval(false);
     setPreview(undefined);
+    setRequiresMatchingTariff(service !== 'new' && !!service.requiresMatchingTariff);
     setExtraIds(service === 'new' ? [] : (service.extraIds ?? []));
     setEditing(service);
   }
@@ -145,8 +148,10 @@ export function CatalogPage() {
     if (!extras.isSuccess || !references.isSuccess) return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get('name')).trim();
-    const price = Number(data.get('price'));
-    const duration = Number(data.get('duration'));
+    const price = requiresMatchingTariff ? (current?.price ?? 0) : Number(data.get('price'));
+    const duration = requiresMatchingTariff
+      ? (current?.duration ?? 1)
+      : Number(data.get('duration'));
     const species = data.getAll('species') as Species[];
     if (!name || !species.length || !Number.isInteger(duration) || duration < 1) {
       setError('Añade un nombre, al menos una especie y una duración válida.');
@@ -157,6 +162,7 @@ export function CatalogPage() {
       description: String(data.get('description')).trim(),
       price,
       duration,
+      requiresMatchingTariff,
       knotMinutes: Number(data.get('knotMinutes')),
       bookingMode: data.get('bookingMode'),
       catBookingMode: data.get('catBookingMode'),
@@ -225,8 +231,8 @@ export function CatalogPage() {
             const values = new FormData(event.currentTarget);
             setPreview({
               name: String(values.get('name')).trim(),
-              price: String(values.get('price')),
-              duration: String(values.get('duration')),
+              price: String(values.get('price') ?? ''),
+              duration: String(values.get('duration') ?? ''),
               species: values.getAll('species').map(String),
               active: values.has('active'),
             });
@@ -254,32 +260,47 @@ export function CatalogPage() {
                   maxLength={1000}
                 />
               </Field>
-              <div className="service-editor-pair">
-                <Field label="Precio base (€)" htmlFor="service-price">
-                  <input
-                    id="service-price"
-                    name="price"
-                    type="number"
-                    min="0"
-                    max="99999999.99"
-                    step="0.01"
-                    required
-                    defaultValue={current?.price}
-                  />
-                </Field>
-                <Field label="Duración (minutos)" htmlFor="service-duration">
-                  <input
-                    id="service-duration"
-                    name="duration"
-                    type="number"
-                    min="1"
-                    max="2147483647"
-                    step="1"
-                    required
-                    defaultValue={current?.duration}
-                  />
-                </Field>
-              </div>
+              <label className="checkbox-line">
+                <input
+                  type="checkbox"
+                  checked={requiresMatchingTariff}
+                  onChange={(event) => setRequiresMatchingTariff(event.target.checked)}
+                />
+                Usar solo tarifas por peso, manto o raza
+              </label>
+              {requiresMatchingTariff ? (
+                <p className="muted">
+                  Configura las tarifas desde la tarjeta del servicio. Si ninguna tarifa publicada
+                  coincide con la mascota, la reserva pedirá consultar con Nazaret.
+                </p>
+              ) : (
+                <div className="service-editor-pair">
+                  <Field label="Precio base (€)" htmlFor="service-price">
+                    <input
+                      id="service-price"
+                      name="price"
+                      type="number"
+                      min="0"
+                      max="99999999.99"
+                      step="0.01"
+                      required
+                      defaultValue={current?.requiresMatchingTariff ? undefined : current?.price}
+                    />
+                  </Field>
+                  <Field label="Duración (minutos)" htmlFor="service-duration">
+                    <input
+                      id="service-duration"
+                      name="duration"
+                      type="number"
+                      min="1"
+                      max="2147483647"
+                      step="1"
+                      required
+                      defaultValue={current?.requiresMatchingTariff ? undefined : current?.duration}
+                    />
+                  </Field>
+                </div>
+              )}
               <fieldset>
                 <legend>Especies atendidas</legend>
                 <div className="choice-row">
@@ -308,7 +329,7 @@ export function CatalogPage() {
               </div>
               <p className="muted">Vista previa</p>
               <h2>{previewName || 'Servicio sin nombre'}</h2>
-              {(previewPrice !== '' || previewDuration !== '') && (
+              {!requiresMatchingTariff && (previewPrice !== '' || previewDuration !== '') && (
                 <div className="service-editor-preview-values">
                   {previewPrice !== '' && <strong>{euros(Number(previewPrice))}</strong>}
                   {previewDuration !== '' && (
@@ -618,21 +639,25 @@ export function CatalogPage() {
                 </span>
               ))}
             </div>
-            <div className="catalog-price">
-              <strong>
-                {euros(s.price)}
-                <small> orientativos</small>
-              </strong>
-              <span>
-                <Clock3 size={14} /> {s.duration} min
-              </span>
-            </div>
+            {s.requiresMatchingTariff ? (
+              <div className="catalog-price">Precio y duración según la tarifa de la mascota</div>
+            ) : (
+              <div className="catalog-price">
+                <strong>
+                  {euros(s.price)}
+                  <small> orientativos</small>
+                </strong>
+                <span>
+                  <Clock3 size={14} /> {s.duration} min
+                </span>
+              </div>
+            )}
             <div className="catalog-card-actions">
               <Button variant="outline" onClick={() => openService(s)}>
                 <Pencil size={15} /> Editar servicio
               </Button>
               <Button variant="outline" onClick={() => setVariantService(s)}>
-                Ajustes por mascota
+                Tarifas por mascota
               </Button>
             </div>
           </article>
