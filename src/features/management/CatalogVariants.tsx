@@ -31,7 +31,7 @@ export function CatalogVariants({
   onClose: () => void;
 }) {
   const path = `/api/management/services/${encodeURIComponent(service.id)}/variants`;
-  const [editing, setEditing] = useState<Variant | 'new' | 'example'>();
+  const [editing, setEditing] = useState<Variant | 'new'>();
   const variants = useQuery({
     queryKey: ['catalog-variants', service.id],
     queryFn: async ({ signal }): Promise<Variant[]> =>
@@ -39,20 +39,7 @@ export function CatalogVariants({
   });
   const current = typeof editing === 'object' ? editing : undefined;
   const priority = Math.min(9999, (variants.data?.[0]?.rule.priority ?? 0) + 10);
-  const example: Rule = {
-    name: 'Ejemplo: pelo largo de 10 a menos de 25 kg',
-    species: service.species[0] ?? null,
-    breed: null,
-    coat: 'Largo',
-    minWeight: 10,
-    maxWeight: 25,
-    priority,
-    price: 30,
-    priceMax: 38,
-    duration: 60,
-    active: false,
-  };
-  const initial = current?.rule ?? (editing === 'example' ? example : undefined);
+  const initial = current?.rule;
   const save = useMutation({
     mutationFn: async (rule: Rule) => {
       await ownerRequest(current ? `${path}/${encodeURIComponent(current.id)}` : path, {
@@ -137,16 +124,6 @@ export function CatalogVariants({
             }}
           >
             Nueva tarifa
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              save.reset();
-              setEditing('example');
-            }}
-          >
-            Cargar ejemplo
           </Button>
         </div>
       ) : (

@@ -261,7 +261,7 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
   expect(await title.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });
 
-test('configura un servicio por tarifas y guarda un ejemplo desactivado', async ({ page }) => {
+test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   let requiresMatchingTariff = false;
@@ -301,6 +301,8 @@ test('configura un servicio por tarifas y guarda un ejemplo desactivado', async 
         maxWeight: 25,
         price: 30,
         priceMax: 38,
+        coat: 'Largo',
+        duration: 60,
         active: false,
       });
       return route.fulfill({ status: 201 });
@@ -317,20 +319,19 @@ test('configura un servicio por tarifas y guarda un ejemplo desactivado', async 
   await expect(
     page.getByText(/La reserva aplica automáticamente la tarifa publicada/),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await expect(page.getByRole('button', { name: 'Cargar ejemplo' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nueva tarifa' }).click();
   const coat = page.getByRole('combobox', { name: 'Tipo de manto' });
-  await coat.press('ArrowDown');
-  await expect(page.getByRole('listbox')).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Largo', exact: true })).toHaveAttribute(
-    'data-state',
-    'checked',
-  );
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('listbox')).toHaveCount(0);
-  await expect(coat).toBeFocused();
+  await coat.click();
+  await page.getByRole('option', { name: 'Largo', exact: true }).click();
   await expect(page.getByLabel('Publicar tarifa')).not.toBeChecked();
   expect(saved).toBeUndefined();
   await page.getByLabel('Nombre de la tarifa').fill('Tramo largo');
+  await page.getByLabel('Desde (kg, incluido)').fill('10');
+  await page.getByLabel('Hasta (kg, excluido)').fill('25');
+  await page.getByLabel('Precio (€)', { exact: true }).fill('30');
+  await page.getByLabel('Precio máximo (€)').fill('38');
+  await page.getByLabel('Duración (minutos)', { exact: true }).fill('60');
   await page.getByRole('button', { name: 'Guardar tarifa' }).click();
   await expect(page.getByText('Tramo largo')).toBeVisible();
   await expect(page.getByText(/Prioridad 10 · Desactivado/)).toBeVisible();
