@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { CalendarCheck } from 'lucide-react';
 import { Button, Field, Notice } from '../../components/ui';
 import { ownerRequest } from './OwnerAccess';
 
@@ -33,7 +34,9 @@ export function PetBookingAuthorization({ petId }: { petId: string }) {
 
   return (
     <section className="panel settings-panel">
-      <h2>Autorizaciones de reserva</h2>
+      <h2 className="client-card-heading">
+        <CalendarCheck aria-hidden="true" /> Autorizaciones de reserva
+      </h2>
       <Field label="Servicio" htmlFor="authorization-service">
         <select
           id="authorization-service"

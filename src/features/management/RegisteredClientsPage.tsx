@@ -13,7 +13,6 @@ import {
   type ManagementPage,
 } from './ManagementPagination';
 import { ManagementClientProfile, ManagementPetProfile } from './ManagementProfile';
-import { PetBookingAuthorization } from './PetBookingAuthorization';
 import { clientLabel } from './clientLabel';
 
 interface RegisteredClient {
@@ -111,12 +110,47 @@ export function RegisteredClientsPage() {
     ? clientLabel(selected.name, selected.alias)
     : 'Clientes y mascotas';
   const listing = selectedId ? summary : clients;
+  const validationPanel = selected && selected.hasAccount !== false && (
+    <section
+      className={`panel settings-panel client-validation${selected.inPersonValidated ? '' : ' client-validation-pending'}`}
+      aria-labelledby="booking-validation"
+    >
+      <div>
+        <h2 className="client-card-heading" id="booking-validation">
+          <ShieldCheck aria-hidden="true" /> Validación presencial
+        </h2>
+        <p role="status">
+          {selected.inPersonValidated
+            ? 'Cuenta validada. Puede reservar más de una cita futura.'
+            : 'Pendiente de validar. El límite inicial es de una cita futura.'}
+        </p>
+        {validation.isError && validation.variables === selected.id && (
+          <Notice error>No se pudo validar la cuenta. Vuelve a intentarlo.</Notice>
+        )}
+      </div>
+      {!selected.inPersonValidated && (
+        <Button
+          type="button"
+          disabled={validation.isPending}
+          onClick={() => validation.mutate(selected.id)}
+        >
+          {validation.isPending ? 'Validando…' : 'Validar cliente'}
+        </Button>
+      )}
+    </section>
+  );
 
   return (
     <>
       <PageHeading
-        title={selectedLabel}
-        detail={selected ? (selected.email ?? 'Ficha presencial sin cuenta web.') : undefined}
+        title={petId ? 'Ficha de la mascota' : selectedLabel}
+        detail={
+          selected
+            ? petId
+              ? selectedLabel
+              : (selected.email ?? 'Ficha presencial sin cuenta web.')
+            : undefined
+        }
         action={
           !selectedId && (
             <Button type="button" onClick={() => setCreating(true)}>
@@ -159,15 +193,19 @@ export function RegisteredClientsPage() {
         )}
         {selected && token && (
           <>
+            {!petId && !selected.inPersonValidated && validationPanel}
             <nav className="choice-row client-profile-nav" aria-label="Navegación de fichas">
-              <Link className="inline-link" to="/gestion/clientes">
-                <ArrowLeft size={16} aria-hidden="true" />
-                Volver a clientes
-              </Link>
-              {petId && (
-                <Link className="inline-link" to={`?cliente=${encodeURIComponent(selected.id)}`}>
-                  Volver a la ficha de {selectedLabel}
+              <Button asChild variant="outline">
+                <Link to="/gestion/clientes">
+                  <ArrowLeft size={16} aria-hidden="true" /> Volver a clientes
                 </Link>
+              </Button>
+              {petId && (
+                <Button asChild>
+                  <Link to={`?cliente=${encodeURIComponent(selected.id)}`}>
+                    <UserRound size={16} aria-hidden="true" /> Volver a la ficha de {selectedLabel}
+                  </Link>
+                </Button>
               )}
             </nav>
             {petId ? (
@@ -178,9 +216,9 @@ export function RegisteredClientsPage() {
                   clientId={selected.id}
                   selectedPetId={petId}
                 />
-                <PetBookingAuthorization key={`authorization-${petId}`} petId={petId} />
                 <ManagementPetProfile
                   key={petId}
+                  petId={petId}
                   path={`/api/management/clients/${encodeURIComponent(selected.id)}/pets/${encodeURIComponent(petId)}`}
                 />
               </>
@@ -212,34 +250,7 @@ export function RegisteredClientsPage() {
                 />
                 <div className="client-profile-sidebar">
                   <ClientPets key={selected.id} token={token} clientId={selected.id} />
-                  {selected.hasAccount !== false && (
-                    <section
-                      className="panel settings-panel client-validation"
-                      aria-labelledby="booking-validation"
-                    >
-                      <h2 className="client-card-heading" id="booking-validation">
-                        <ShieldCheck aria-hidden="true" />
-                        Validación presencial
-                      </h2>
-                      <p role="status">
-                        {selected.inPersonValidated
-                          ? 'Cuenta validada. Puede reservar más de una cita futura.'
-                          : 'Pendiente de validar. El límite inicial es de una cita futura.'}
-                      </p>
-                      {validation.isError && validation.variables === selected.id && (
-                        <Notice error>No se pudo validar la cuenta. Vuelve a intentarlo.</Notice>
-                      )}
-                      {!selected.inPersonValidated && (
-                        <Button
-                          type="button"
-                          disabled={validation.isPending}
-                          onClick={() => validation.mutate(selected.id)}
-                        >
-                          {validation.isPending ? 'Validando…' : 'Validar cliente'}
-                        </Button>
-                      )}
-                    </section>
-                  )}
+                  {selected.inPersonValidated && validationPanel}
                 </div>
                 <Modal
                   title={`¿Eliminar la ficha de ${selectedLabel}?`}

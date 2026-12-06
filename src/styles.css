@@ -3108,8 +3108,7 @@ legend {
 .agenda-visit-actions:empty {
   display: none;
 }
-.agenda-visit-summary,
-.agenda-visit-links {
+.agenda-visit-summary {
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
@@ -3155,29 +3154,20 @@ legend {
   font-size: 0.85rem;
 }
 .agenda-visit-links {
-  background: #fff;
+  display: grid;
+  gap: 8px;
 }
-.agenda-visit-links a {
+.agenda-visit-links .button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 48px;
   padding: 10px 14px;
-  color: var(--green);
   font-size: 0.875rem;
   text-decoration: none;
   overflow-wrap: anywhere;
-}
-.agenda-visit-links a + a {
-  border-top: 1px solid var(--line);
-}
-.agenda-visit-links a:hover,
-.agenda-visit-links a:focus-visible {
-  background: #f5f7ee;
-}
-.agenda-visit-links a:focus-visible {
-  outline-offset: -2px;
+  text-align: left;
 }
 .agenda-visit-links small {
   display: block;
@@ -3440,35 +3430,50 @@ td > small {
 .client-validation {
   border-inline-start: 4px solid var(--green);
 }
+.client-validation-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  background: #f1f5ea;
+}
+.client-validation h2 {
+  margin: 0;
+}
+.client-validation p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
 .management-profile-form {
+  margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
-.management-profile-form > .button {
-  justify-self: start;
-}
-.client-profile-nav .inline-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.client-profile-nav .button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .client-profile-layout,
-.client-profile-sidebar {
+.client-profile-sidebar,
+.management-pet-layout,
+.management-pet-care {
   display: grid;
   gap: 20px;
   align-items: start;
   min-width: 0;
 }
-.client-profile-layout .settings-panel {
+.client-profile-layout .settings-panel,
+.management-pet-layout .settings-panel,
+.management-pet-identity,
+.client-validation-pending {
   min-width: 0;
   padding: clamp(16px, 2.5vw, 28px);
 }
-.client-profile-layout .client-card-heading {
+.client-profile-layout .client-card-heading,
+.management-pet-layout .client-card-heading {
   margin: 0;
   font-size: clamp(1.2rem, 2.2vw, 1.5rem);
-}
-.management-client-profile .management-profile-form {
-  margin-top: 16px;
 }
 .management-client-profile .management-profile-form > .muted {
   margin: 0;
@@ -3492,12 +3497,57 @@ td > small {
 .client-pets-panel .section-bar h2 svg {
   background: #e8eddf;
 }
-.client-pets-panel .catalog-grid {
-  grid-template-columns: minmax(0, 1fr);
+.management-pet-list {
+  display: grid;
   gap: 12px;
 }
-.client-pets-panel .catalog-card {
-  background: #f7f8f2;
+.management-pet-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f5f7ee;
+}
+.management-pet-identity .management-pet-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.management-pet-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: #e8eddf;
+  color: var(--green-dark);
+}
+.management-pet-copy {
+  overflow-wrap: anywhere;
+}
+.management-pet-copy h2,
+.management-pet-copy h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 400;
+}
+.management-pet-copy p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.management-pet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.management-pet-history .pet-visit-list {
+  margin-top: 16px;
 }
 .client-pets-panel .empty-state {
   padding: 22px 14px;
@@ -3505,12 +3555,27 @@ td > small {
 .client-pets-panel .empty-state p {
   margin-bottom: 0;
 }
-.client-profile-sidebar .client-validation > p {
-  margin: 12px 0;
+@media (max-width: 580px) {
+  .client-validation-pending > .button,
+  .management-pet-actions > .button {
+    flex: 1 1 100%;
+  }
+}
+@media (min-width: 760px) {
+  .management-pet-identity .management-pet-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .management-pet-identity .management-pet-actions {
+    grid-column: auto;
+    align-self: center;
+  }
 }
 @media (min-width: 1100px) {
   .client-profile-layout {
     grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+  }
+  .management-pet-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 }
 .pet-visit-list {

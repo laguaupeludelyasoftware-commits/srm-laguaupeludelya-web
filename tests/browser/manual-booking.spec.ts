@@ -325,13 +325,19 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   const client = { id: 'client', name: 'Ana', alias: 'Ana de Milo', email: 'ana@example.test' };
+  let inPersonValidated = false;
   await page.route('**/api/management/clients/page?*', (route) => {
     const q = new URL(route.request().url()).searchParams.get('q');
     return route.fulfill({ json: { items: q === 'Ana' ? [client] : [], hasNext: !q } });
   });
   await page.route('**/api/management/clients/client/summary', (route) =>
-    route.fulfill({ json: client }),
+    route.fulfill({ json: { ...client, inPersonValidated } }),
   );
+  await page.route('**/api/management/clients/client/in-person-validation', (route) => {
+    expect(route.request().method()).toBe('PUT');
+    inPersonValidated = true;
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/management/clients/client', (route) =>
     route.fulfill({ json: { name: 'Ana', phone: '+34 600 123 456', notes: 'Nota privada' } }),
   );
@@ -519,5 +525,20 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(
     'href',
     'https://wa.me/34600123456',
+  );
+  const validation = page.getByRole('button', { name: 'Validar cliente' });
+  const profile = page.getByRole('heading', { name: 'Ficha del cliente' });
+  expect((await validation.boundingBox())!.y).toBeLessThan((await profile.boundingBox())!.y);
+  await validation.click();
+  await expect(
+    page.getByText('Cuenta validada. Puede reservar más de una cita futura.'),
+  ).toBeVisible();
+  const petProfile = page.getByRole('link', { name: 'Ver ficha de Milo' });
+  await expect(petProfile).toHaveClass(/button-primary/);
+  await petProfile.click();
+  await expect(page.getByRole('heading', { name: 'Milo', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Historial de citas' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    (await page.viewportSize())!.width,
   );
 });

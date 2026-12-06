@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Cat, Dog, PawPrint, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Cat, ChevronRight, Dog, PawPrint, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, Modal, Notice } from '../../components/ui';
 import { PetFields, readPetFields, type PetDetails } from './PetForm';
@@ -141,27 +141,28 @@ export function ClientPets({
   );
 
   const managementOverview = Boolean(clientId && !selectedPetId);
+  const visiblePets = pets.data?.filter((pet) => !selectedPetId || pet.id === selectedPetId);
   return (
     <section
       className={
         managementOverview
           ? 'panel settings-panel client-pets-panel'
           : clientId
-            ? 'customer-page'
+            ? 'panel settings-panel management-pet-identity'
             : 'profile-pets'
       }
     >
-      <div className="section-bar">
-        <h2 className={managementOverview ? 'client-card-heading' : undefined}>
-          {managementOverview && <PawPrint aria-hidden="true" />}
-          {clientId ? 'Mascotas' : 'Mis mascotas'}
-        </h2>
-        {!selectedPetId && (
+      {!selectedPetId && (
+        <div className="section-bar">
+          <h2 className={managementOverview ? 'client-card-heading' : undefined}>
+            {managementOverview && <PawPrint aria-hidden="true" />}
+            {clientId ? 'Mascotas' : 'Mis mascotas'}
+          </h2>
           <Button type="button" onClick={() => open('new')} disabled={!pets.isSuccess}>
             <Plus size={17} /> Añadir mascota
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {message && <Notice>{message}</Notice>}
       {pets.isPending && (
         <p role="status">{managementOverview ? 'Cargando mascotas…' : 'Cargando tus mascotas…'}</p>
@@ -178,98 +179,108 @@ export function ClientPets({
           </Button>
         </>
       )}
-      {pets.data?.length === 0 && (
+      {selectedPetId && visiblePets?.length === 0 && (
+        <Notice error>No se encontró la mascota en la ficha de este cliente.</Notice>
+      )}
+      {!selectedPetId && visiblePets?.length === 0 && (
         <EmptyState title="Todavía no hay mascotas">
           Añade una mascota para guardar su ficha.
         </EmptyState>
       )}
-      <div className={clientId ? 'catalog-grid' : 'profile-pet-grid'}>
-        {pets.data
-          ?.filter((pet) => !selectedPetId || pet.id === selectedPetId)
-          .map((pet) => {
-            const details = (
-              <>
-                <h3>{pet.name}</h3>
-                <p>
-                  {pet.species} · {pet.weight.toLocaleString('es-ES')} kg · Pelaje: {pet.coat}
-                </p>
-                {pet.breed && <p>Raza: {pet.breed}</p>}
-                {pet.notes && <p>{pet.notes}</p>}
-              </>
-            );
-            const editButton = (
-              <Button
-                type="button"
-                variant="outline"
-                aria-label={'Editar a ' + pet.name}
-                onClick={() => open(pet)}
-                disabled={!clientId && pet.activeAppointment}
-              >
-                <Pencil size={15} aria-hidden="true" />{' '}
-                {clientId ? 'Editar a ' + pet.name : 'Editar'}
-              </Button>
-            );
-            if (clientId) {
-              return (
-                <article key={pet.id} className="panel catalog-card">
-                  {details}
-                  {!selectedPetId && (
-                    <Link
-                      className="inline-link"
-                      to={
-                        '?cliente=' +
-                        encodeURIComponent(clientId) +
-                        '&mascota=' +
-                        encodeURIComponent(pet.id)
-                      }
-                    >
-                      Ver ficha de {pet.name}
-                    </Link>
-                  )}
-                  {editButton}
-                </article>
-              );
-            }
-
-            const PetIcon = pet.species === 'Gato' ? Cat : Dog;
+      <div className={clientId ? 'management-pet-list' : 'profile-pet-grid'}>
+        {visiblePets?.map((pet) => {
+          const PetIcon = pet.species === 'Gato' ? Cat : Dog;
+          const details = (
+            <>
+              <h3>{pet.name}</h3>
+              <p>
+                {pet.species} · {pet.weight.toLocaleString('es-ES')} kg · Pelaje: {pet.coat}
+              </p>
+              {pet.breed && <p>Raza: {pet.breed}</p>}
+              {pet.notes && <p>{pet.notes}</p>}
+            </>
+          );
+          const editButton = (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={'Editar a ' + pet.name}
+              onClick={() => open(pet)}
+              disabled={!clientId && pet.activeAppointment}
+            >
+              <Pencil size={15} aria-hidden="true" /> {clientId ? 'Editar a ' + pet.name : 'Editar'}
+            </Button>
+          );
+          if (clientId) {
             return (
-              <article key={pet.id} className="panel profile-pet-card">
-                <div className="profile-pet-art" data-species={pet.species} aria-hidden="true">
-                  <PawPrint className="profile-pet-watermark" strokeWidth={1} />
-                  <span>
-                    <PetIcon size={34} strokeWidth={1.5} />
-                  </span>
+              <article key={pet.id} className="management-pet-card">
+                <span className="management-pet-icon" aria-hidden="true">
+                  <PetIcon size={28} strokeWidth={1.5} />
+                </span>
+                <div className="management-pet-copy">
+                  {selectedPetId ? <h2>{pet.name}</h2> : <h3>{pet.name}</h3>}
+                  <p>
+                    {pet.species} · {pet.weight.toLocaleString('es-ES')} kg
+                    {pet.breed && ` · ${pet.breed}`}
+                  </p>
+                  <p>Pelaje: {pet.coat}</p>
+                  {pet.notes && <p>{pet.notes}</p>}
                 </div>
-                <div className="profile-pet-details">{details}</div>
-                <div className="profile-pet-actions">
+                <div className="management-pet-actions">
+                  {!selectedPetId && (
+                    <Button asChild>
+                      <Link
+                        to={`?cliente=${encodeURIComponent(clientId)}&mascota=${encodeURIComponent(pet.id)}`}
+                      >
+                        Ver ficha de {pet.name}
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  )}
                   {editButton}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    aria-label={'Eliminar a ' + pet.name}
-                    disabled={pet.activeAppointment || pets.data?.length === 1}
-                    onClick={() => {
-                      setError('');
-                      setMessage('');
-                      setRemoving(pet);
-                    }}
-                  >
-                    <Trash2 size={16} aria-hidden="true" /> Eliminar
-                  </Button>
-                </div>
-                <div className="profile-pet-limits">
-                  {pet.activeAppointment && (
-                    <p className="muted">
-                      Podrás editar o eliminar esta ficha cuando termine su cita activa.
-                    </p>
-                  )}
-                  {pets.data?.length === 1 && (
-                    <p className="muted">Añade otra mascota antes de eliminar esta ficha.</p>
-                  )}
                 </div>
               </article>
             );
-          })}
+          }
+
+          return (
+            <article key={pet.id} className="panel profile-pet-card">
+              <div className="profile-pet-art" data-species={pet.species} aria-hidden="true">
+                <PawPrint className="profile-pet-watermark" strokeWidth={1} />
+                <span>
+                  <PetIcon size={34} strokeWidth={1.5} />
+                </span>
+              </div>
+              <div className="profile-pet-details">{details}</div>
+              <div className="profile-pet-actions">
+                {editButton}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={'Eliminar a ' + pet.name}
+                  disabled={pet.activeAppointment || pets.data?.length === 1}
+                  onClick={() => {
+                    setError('');
+                    setMessage('');
+                    setRemoving(pet);
+                  }}
+                >
+                  <Trash2 size={16} aria-hidden="true" /> Eliminar
+                </Button>
+              </div>
+              <div className="profile-pet-limits">
+                {pet.activeAppointment && (
+                  <p className="muted">
+                    Podrás editar o eliminar esta ficha cuando termine su cita activa.
+                  </p>
+                )}
+                {pets.data?.length === 1 && (
+                  <p className="muted">Añade otra mascota antes de eliminar esta ficha.</p>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
       <Modal
         title={current ? `Editar a ${current.name}` : 'Añadir mascota'}

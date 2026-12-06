@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { Save, UserRound } from 'lucide-react';
+import { ClipboardList, HeartPulse, Save, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Field, Notice } from '../../components/ui';
 import { bookingPrice, statusLabels } from '../../domain/rules';
 import { ownerRequest } from './ManualBooking';
 import { WhatsAppContact } from './WhatsAppActions';
 import { TreatmentSummary, type Treatment } from './TreatmentForm';
+import { PetBookingAuthorization } from './PetBookingAuthorization';
 
 function ProfileForm<T>({
   path,
   title,
+  icon: Icon,
   fields,
   read,
   onSaved,
@@ -17,6 +19,7 @@ function ProfileForm<T>({
 }: {
   path: string;
   title: string;
+  icon: LucideIcon;
   fields: (value: T) => ReactNode;
   read: (data: FormData) => T;
   onSaved?: () => void;
@@ -52,8 +55,8 @@ function ProfileForm<T>({
     <section
       className={`panel settings-panel management-profile${secondaryAction ? ' management-client-profile' : ''}`}
     >
-      <h2 className={secondaryAction ? 'client-card-heading' : undefined}>
-        {secondaryAction && <UserRound aria-hidden="true" />}
+      <h2 className="client-card-heading">
+        <Icon aria-hidden="true" />
         {title}
       </h2>
       {profile.isPending && <p role="status">Cargando ficha…</p>}
@@ -61,19 +64,13 @@ function ProfileForm<T>({
       {profile.data && (
         <form className="form-stack management-profile-form" onSubmit={save}>
           {fields(profile.data)}
-          {secondaryAction ? (
-            <div className="management-profile-actions">
-              <Button type="submit" disabled={saving}>
-                <Save size={16} aria-hidden="true" />
-                {saving ? 'Guardando…' : 'Guardar ficha'}
-              </Button>
-              {secondaryAction(saving)}
-            </div>
-          ) : (
+          <div className="management-profile-actions">
             <Button type="submit" disabled={saving}>
-              Guardar ficha
+              <Save size={16} aria-hidden="true" />
+              {saving ? 'Guardando…' : 'Guardar ficha'}
             </Button>
-          )}
+            {secondaryAction?.(saving)}
+          </div>
         </form>
       )}
       {result === 'saved' && <Notice>Ficha guardada.</Notice>}
@@ -95,6 +92,7 @@ export function ManagementClientProfile({
     <ProfileForm<{ name: string; phone: string; notes: string; alias?: string | null }>
       path={path}
       title="Ficha del cliente"
+      icon={UserRound}
       onSaved={onSaved}
       secondaryAction={secondaryAction}
       read={(data) => ({
@@ -170,7 +168,7 @@ const historyLabels: Record<string, string> = {
   CANCELLED_LATE: 'Cancelada fuera de plazo',
 };
 
-export function ManagementPetProfile({ path }: { path: string }) {
+export function ManagementPetProfile({ path, petId }: { path: string; petId: string }) {
   const history = useQuery({
     queryKey: ['management-pet-history', path],
     gcTime: 0,
@@ -178,39 +176,45 @@ export function ManagementPetProfile({ path }: { path: string }) {
       (await ownerRequest(`${path}/history`, { signal })).json(),
   });
   return (
-    <>
-      <ProfileForm<{ ageMonths: number | null; healthNotes: string }>
-        path={`${path}/details`}
-        title="Edad y salud"
-        read={(data) => ({
-          ageMonths: data.get('age') === '' ? null : Number(data.get('age')),
-          healthNotes: String(data.get('health')),
-        })}
-        fields={(value) => (
-          <>
-            <Field label="Edad aproximada (meses)" htmlFor="profile-pet-age">
-              <input
-                id="profile-pet-age"
-                name="age"
-                type="number"
-                min={0}
-                step={1}
-                defaultValue={value.ageMonths ?? ''}
-              />
-            </Field>
-            <Field label="Enfermedades y observaciones internas" htmlFor="profile-pet-health">
-              <textarea
-                id="profile-pet-health"
-                name="health"
-                defaultValue={value.healthNotes}
-                maxLength={1000}
-              />
-            </Field>
-          </>
-        )}
-      />
-      <section className="panel settings-panel">
-        <h2>Historial de citas</h2>
+    <div className="management-pet-layout">
+      <div className="management-pet-care">
+        <ProfileForm<{ ageMonths: number | null; healthNotes: string }>
+          path={`${path}/details`}
+          title="Edad y salud"
+          icon={HeartPulse}
+          read={(data) => ({
+            ageMonths: data.get('age') === '' ? null : Number(data.get('age')),
+            healthNotes: String(data.get('health')),
+          })}
+          fields={(value) => (
+            <>
+              <Field label="Edad aproximada (meses)" htmlFor="profile-pet-age">
+                <input
+                  id="profile-pet-age"
+                  name="age"
+                  type="number"
+                  min={0}
+                  step={1}
+                  defaultValue={value.ageMonths ?? ''}
+                />
+              </Field>
+              <Field label="Enfermedades y observaciones internas" htmlFor="profile-pet-health">
+                <textarea
+                  id="profile-pet-health"
+                  name="health"
+                  defaultValue={value.healthNotes}
+                  maxLength={1000}
+                />
+              </Field>
+            </>
+          )}
+        />
+        <PetBookingAuthorization petId={petId} />
+      </div>
+      <section className="panel settings-panel management-pet-history">
+        <h2 className="client-card-heading">
+          <ClipboardList aria-hidden="true" /> Historial de citas
+        </h2>
         {history.isPending && <p role="status">Cargando historial…</p>}
         {history.isError && <Notice error>No se pudo cargar el historial.</Notice>}
         {history.data?.length === 0 && <p>Esta mascota aún no tiene citas anteriores.</p>}
@@ -241,6 +245,6 @@ export function ManagementPetProfile({ path }: { path: string }) {
           </ul>
         ) : null}
       </section>
-    </>
+    </div>
   );
 }

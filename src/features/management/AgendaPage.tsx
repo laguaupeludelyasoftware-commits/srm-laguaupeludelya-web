@@ -607,22 +607,26 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
             </section>
             {appointmentClientPath ? (
               <nav className="agenda-visit-links" aria-label="Fichas de la cita">
-                <Link to={appointmentClientPath}>
-                  <UserRound size={18} aria-hidden="true" />
-                  <span>
-                    <strong>Perfil del cliente</strong>
-                    <small>{storedAppointment.clientName}</small>
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </Link>
-                {storedAppointment.petId && (
-                  <Link
-                    to={`${appointmentClientPath}&mascota=${encodeURIComponent(storedAppointment.petId)}`}
-                  >
-                    <PawPrint size={18} aria-hidden="true" />
-                    <strong>Ficha de {storedAppointment.petName}</strong>
+                <Button asChild variant="outline">
+                  <Link to={appointmentClientPath}>
+                    <UserRound size={18} aria-hidden="true" />
+                    <span>
+                      <strong>Perfil del cliente</strong>
+                      <small>{storedAppointment.clientName}</small>
+                    </span>
                     <ChevronRight size={16} aria-hidden="true" />
                   </Link>
+                </Button>
+                {storedAppointment.petId && (
+                  <Button asChild>
+                    <Link
+                      to={`${appointmentClientPath}&mascota=${encodeURIComponent(storedAppointment.petId)}`}
+                    >
+                      <PawPrint size={18} aria-hidden="true" />
+                      <strong>Ficha de {storedAppointment.petName}</strong>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                  </Button>
                 )}
               </nav>
             ) : (
