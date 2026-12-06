@@ -29,17 +29,15 @@ export function useClientPets(token: string, clientId?: string) {
   });
 }
 
-/** Lista y modifica mascotas o muestra el alta inicial en la reserva. */
+/** Lista y modifica mascotas. */
 export function ClientPets({
   token,
   clientId,
   selectedPetId,
-  onFirstPetSaved,
 }: {
   token: string;
   clientId?: string;
   selectedPetId?: string;
-  onFirstPetSaved?: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
   const petsUrl = petsPath(clientId);
@@ -87,7 +85,6 @@ export function ClientPets({
       }
       if (!response.ok) throw new Error();
       const saved: ClientPet = await response.json();
-      onFirstPetSaved?.(saved.id);
       queryClient.setQueryData<ClientPet[]>(queryKey, (previous) =>
         [...(previous ?? []).filter((pet) => pet.id !== saved.id), saved].sort((a, b) =>
           a.name.localeCompare(b.name, 'es'),
@@ -138,16 +135,10 @@ export function ClientPets({
       <PetFields species={['Perro', 'Gato']} pet={current} styledSelect={!!clientId} />
       {error && <Notice error>{error}</Notice>}
       <Button type="submit" disabled={saving}>
-        {saving
-          ? 'Guardando…'
-          : onFirstPetSaved
-            ? 'Guardar mascota y continuar'
-            : 'Guardar mascota'}
+        {saving ? 'Guardando…' : 'Guardar mascota'}
       </Button>
     </form>
   );
-
-  if (onFirstPetSaved) return form;
 
   const managementOverview = Boolean(clientId && !selectedPetId);
   return (

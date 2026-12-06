@@ -200,9 +200,7 @@ test('establece la primera contraseña y entra en la cuenta creada en peluquerí
   await expect(page.getByRole('heading', { name: 'Lúa' })).toBeVisible();
 });
 
-test('añade la primera mascota y reserva un hueco libre con el correo verificado', async ({
-  page,
-}) => {
+test('reserva por pasos y conserva las selecciones al volver atrás', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-11T09:00:00+01:00'));
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
   await page.route('**/api/auth/client/me', (route) =>
@@ -216,18 +214,9 @@ test('añade la primera mascota y reserva un hueco libre con el correo verificad
     }),
   );
   const pet = { id: 'pet', name: 'Milo', species: 'Perro', weight: 6, coat: 'No lo sé' };
-  let hasPet = false;
   await page.route('**/api/auth/client/pets', (route) => {
-    if (route.request().method() === 'POST') {
-      expect(route.request().postDataJSON()).toMatchObject({
-        name: 'Milo',
-        species: 'Perro',
-        weight: 6,
-      });
-      hasPet = true;
-      return route.fulfill({ status: 201, json: pet });
-    }
-    return route.fulfill({ json: hasPet ? [pet] : [] });
+    expect(route.request().method()).toBe('GET');
+    return route.fulfill({ json: [pet] });
   });
   await page.route('**/api/public/business', (route) =>
     route.fulfill({
@@ -239,9 +228,16 @@ test('añade la primera mascota y reserva un hueco libre con el correo verificad
   );
   const startsAt = '2027-01-12T10:00:00';
   let booked = false;
-  await page.route('**/api/auth/client/appointments/quote?*', (route) =>
-    route.fulfill({ json: { price: 25, duration: 45, availableExtras: [] } }),
-  );
+  await page.route('**/api/auth/client/appointments/quote?*', (route) => {
+    const withExtra = new URL(route.request().url()).searchParams.has('extraIds', 'brush');
+    return route.fulfill({
+      json: {
+        price: withExtra ? 30 : 25,
+        duration: withExtra ? 55 : 45,
+        availableExtras: [{ id: 'brush', name: 'Cepillado', price: 5, duration: 10, active: true }],
+      },
+    });
+  });
   await page.route('**/api/auth/client/appointments/availability?*', (route) => {
     const day = new URL(route.request().url()).searchParams.get('date');
     return route.fulfill(
@@ -255,11 +251,11 @@ test('añade la primera mascota y reserva un hueco libre con el correo verificad
         petId: 'pet',
         serviceId: 'bath',
         startsAt,
-        extraIds: [],
+        extraIds: ['brush'],
         hasKnots: false,
-        expectedPrice: 25,
-        expectedDuration: 45,
-        expectedPriceMax: 25,
+        expectedPrice: 30,
+        expectedDuration: 55,
+        expectedPriceMax: 30,
       });
       booked = true;
       return route.fulfill({ status: 201 });
@@ -287,23 +283,41 @@ test('añade la primera mascota y reserva un hueco libre con el correo verificad
     page.getByText(/Por seguridad, solo puedes tener una cita futura confirmada/),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mis citas' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Añade tu primera mascota' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Confirmar cita' })).toHaveCount(0);
-  await page.getByLabel('¿Cómo se llama?').fill('Milo');
-  await page.getByLabel('Peso aproximado (kg)').fill('6');
-  const breed = page.getByLabel('Raza', { exact: true });
-  await expect(breed).toHaveAttribute('required', '');
-  await page.getByRole('button', { name: 'Guardar mascota y continuar' }).click();
-  await expect(breed).toBeFocused();
-  await breed.fill('Mestizo');
-  await page.getByRole('button', { name: 'Guardar mascota y continuar' }).click();
-  await expect(page.getByText('Paso 2 de 2')).toBeVisible();
-  await expect(page.getByLabel('Servicio')).toHaveValue('bath');
-  await expect(page.getByLabel('Mascota')).toHaveValue('pet');
+  const progress = page.getByRole('list', { name: 'Pasos de la reserva' });
+  const summary = page.getByRole('complementary', { name: 'Tu cita' });
+  const next = page.getByRole('button', { name: 'Continuar' });
+  await expect(progress.locator('[aria-current="step"]')).toContainText('Mascota');
+  await expect(next).toBeDisabled();
+  await page.getByRole('radio', { name: /Milo/ }).check();
+  await next.click();
+  await expect(progress.locator('[aria-current="step"]')).toContainText('Servicio');
+  await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
+  const expandSummary = page.getByRole('button', { name: 'Ver resumen' });
+  if (await expandSummary.isVisible()) await expandSummary.click();
+  await expect(summary.getByText('Milo', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Baño', { exact: true })).toBeVisible();
+  await next.click();
+  await expect(progress.locator('[aria-current="step"]')).toContainText('Fecha y hora');
   await expect(page.getByRole('button', { name: /lunes, 11 de enero.*sin huecos/ })).toBeDisabled();
   await page.getByRole('button', { name: /martes, 12 de enero/ }).click();
   await expect(page.getByRole('radio')).toHaveCount(1);
   await page.getByRole('radio', { name: '10:00' }).check();
+  await expect(summary.getByText(/martes, 12 de enero.*10:00/)).toBeVisible();
+  await summary.getByRole('button', { name: 'Cambiar servicio' }).click();
+  await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
+  await next.click();
+  await expect(page.getByRole('radio', { name: '10:00' })).toBeChecked();
+  await summary.getByRole('button', { name: 'Cambiar servicio' }).click();
+  await page.getByRole('checkbox', { name: /Cepillado/ }).check();
+  await next.click();
+  await expect(summary.getByText('Cepillado')).toBeVisible();
+  await expect(summary.getByText(/30.*55 min/)).toBeVisible();
+  await expect(page.getByRole('radio', { name: '10:00' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();
+  await page.getByRole('radio', { name: '10:00' }).check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  );
   await page.getByRole('button', { name: 'Confirmar cita' }).click();
   await expect(page.getByText('Cita confirmada.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mis citas' })).toBeVisible();

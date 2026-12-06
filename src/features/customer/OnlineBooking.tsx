@@ -1,14 +1,15 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, PawPrint } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, PawPrint, Scissors } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Field, Notice } from '../../components/ui';
 import { bookingModeFor, usePublicBusiness } from '../../data/public-business';
 import { initialLandingCopy } from '../../data/landing-copy';
-import { addDays, bookingPrice, euros, localDate } from '../../domain/rules';
+import { addDays, bookingPrice, localDate } from '../../domain/rules';
 import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
-import { ClientPets, useClientPets } from './ClientPets';
+import { useClientPets } from './ClientPets';
 
+const bookingSteps = ['Mascota', 'Servicio', 'Fecha y hora'] as const;
 const url = '/api/auth/client/appointments';
 const verifiedClientUpcomingLimit = 5;
 const madridDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
@@ -165,7 +166,9 @@ export function OnlineBooking({
   const [date, setDate] = useState('');
   const today = madridDate.format(new Date());
   const [weekStart, setWeekStart] = useState(today);
-  const [firstPetSaved, setFirstPetSaved] = useState(false);
+  const [step, setStep] = useState(0);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const [start, setStart] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
@@ -198,7 +201,7 @@ export function OnlineBooking({
       ? service.species.includes(pet.species) && bookingModeFor(service, pet.species) !== 'CONTACT'
       : service.species.some((species) => bookingModeFor(service, species) !== 'CONTACT'),
   );
-  const selected = services?.find((entry) => entry.id === serviceId);
+  const selected = pet ? services?.find((entry) => entry.id === serviceId) : undefined;
   const contactRequired =
     pet &&
     business.data?.services.some(
@@ -215,10 +218,14 @@ export function OnlineBooking({
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const canCheckAvailability =
     !showingVisits && !bookingBlocked && canQuote && quote.isSuccess && !quote.isPlaceholderData;
+  const currentQuote = canCheckAvailability && !quote.isFetching ? quote.data : undefined;
+  const requiresApproval =
+    quote.data?.requiresApproval ??
+    (pet && selected && bookingModeFor(selected, pet.species) === 'APPROVAL');
   const availability = useQueries({
     queries: days.map((day) => ({
       queryKey: ['online-booking-slots', token, petId, serviceId, day, extraIds, hasKnots],
-      enabled: canCheckAvailability && day >= today,
+      enabled: step === 2 && canCheckAvailability && day >= today,
       gcTime: 0,
       retry: false,
       queryFn: async ({ signal }): Promise<string[]> => {
@@ -289,7 +296,11 @@ export function OnlineBooking({
             : 'Cita confirmada.',
       );
       setCancelId('');
-      if (!visitId) setParams(visitsParams, { replace: true });
+      if (!visitId) {
+        setStep(0);
+        setSummaryOpen(false);
+        setParams(visitsParams, { replace: true });
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'No se pudo completar la operación.');
       if (!visitId) await quote.refetch();
@@ -306,7 +317,18 @@ export function OnlineBooking({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!pending && canCheckAvailability && !quote.isFetching && availableStart) void update();
+    if (step === 2 && !pending && currentQuote && availableStart) void update();
+  }
+
+  function goToStep(next: number) {
+    setStep(next);
+    requestAnimationFrame(() => stepHeading.current?.focus());
+  }
+
+  function clearOptions() {
+    setExtras([]);
+    setHasKnots(false);
+    setStart('');
   }
 
   function moveWeek(offset: number) {
@@ -407,7 +429,7 @@ export function OnlineBooking({
   }
 
   return (
-    <div className="panel settings-panel">
+    <div className="panel settings-panel booking-wizard">
       {navigation}
       <h1>Solicitar cita</h1>
       {error && <Notice error>{error}</Notice>}
@@ -432,233 +454,355 @@ export function OnlineBooking({
               {(pets.isError || business.isError) && (
                 <Notice error>No se pudieron cargar las mascotas o los servicios.</Notice>
               )}
-              {pets.isError && <Button onClick={() => void pets.refetch()}>Reintentar</Button>}
+              {pets.isError && (
+                <Button onClick={() => void pets.refetch()}>Reintentar mascotas</Button>
+              )}
+              {business.isError && (
+                <Button onClick={() => void business.refetch()}>Reintentar servicios</Button>
+              )}
               {pets.data?.length === 0 && (
-                <section className="online-booking-step" aria-labelledby="first-pet-heading">
-                  <p className="online-booking-step-label">
-                    <PawPrint size={16} /> Paso 1 de 2
-                  </p>
-                  <h2 id="first-pet-heading">Añade tu primera mascota</h2>
-                  <p>
-                    Necesitamos su ficha para mostrarte los servicios y horarios que puedes
-                    reservar.
-                  </p>
-                  <ClientPets
-                    token={token}
-                    onFirstPetSaved={(id) => {
-                      setPet(id);
-                      setFirstPetSaved(true);
-                    }}
-                  />
-                </section>
+                <Notice>
+                  Para reservar necesitas una mascota en tu cuenta.{' '}
+                  <Link to="/mi-espacio">Ir a Mi perfil</Link>
+                </Notice>
               )}
               {pets.data && pets.data.length > 0 && (
-                <form className="form-stack" onSubmit={submit}>
-                  {firstPetSaved && (
-                    <div className="online-booking-step">
-                      <p className="online-booking-step-label">
-                        <CalendarDays size={16} /> Paso 2 de 2
-                      </p>
-                      <h2>Elige el servicio y el horario</h2>
-                      <p role="status">Hemos guardado la ficha de {pet?.name}.</p>
-                    </div>
-                  )}
-                  <Field label="Mascota" htmlFor="online-pet">
-                    <select
-                      id="online-pet"
-                      required
-                      value={petId}
-                      onChange={(event) => {
-                        const next = pets.data?.find((entry) => entry.id === event.target.value);
-                        setPet(event.target.value);
-                        if (
-                          next &&
-                          selected &&
-                          (!selected.species.includes(next.species) ||
-                            bookingModeFor(selected, next.species) === 'CONTACT')
-                        )
-                          setService('');
-                        setExtras([]);
-                        setHasKnots(false);
-                        setStart('');
-                      }}
-                    >
-                      <option value="">Selecciona tu mascota</option>
-                      {pets.data?.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Servicio" htmlFor="online-service">
-                    <select
-                      id="online-service"
-                      required
-                      value={selected?.id ?? ''}
-                      onChange={(event) => {
-                        setService(event.target.value);
-                        setExtras([]);
-                        setHasKnots(false);
-                        setStart('');
-                      }}
-                    >
-                      <option value="">Selecciona un servicio</option>
-                      {services?.map((service) => (
-                        <option key={service.id} value={service.id}>
-                          {service.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  {contactRequired && (
-                    <Notice>
-                      Para servicios que requieren contacto previo,{' '}
-                      <Link to="/#contacto">contacta con Nazaret</Link>.
-                    </Notice>
-                  )}
-                  {canQuote ? (
-                    <BookingExtras
-                      quote={quote}
-                      selected={extraIds}
-                      hasKnots={hasKnots}
-                      onKnotsChange={(checked) => {
-                        setHasKnots(checked);
-                        setStart('');
-                      }}
-                      onChange={(ids) => {
-                        setExtras(ids);
-                        setStart('');
-                      }}
-                    />
-                  ) : (
-                    selected && (
-                      <p>
-                        {selected.duration} min · {euros(selected.price)}
-                      </p>
-                    )
-                  )}
-                  <section className="online-calendar" aria-labelledby="online-calendar-heading">
-                    <h2 id="online-calendar-heading">Fecha y hora</h2>
-                    <p>
-                      Mostramos los huecos libres de la agenda para este servicio. Hora de Madrid.
-                    </p>
-                    <Field label="Fecha" htmlFor="online-date">
-                      <input
-                        id="online-date"
-                        type="date"
-                        min={today}
-                        disabled={!canCheckAvailability}
-                        value={date}
-                        onChange={(event) => {
-                          const next = event.target.value;
-                          setDate(next);
-                          if (next >= today && !days.includes(next)) setWeekStart(next);
-                          setStart('');
-                        }}
-                      />
-                    </Field>
-                    {!canQuote && (
-                      <p>Elige una mascota y un servicio para consultar los horarios.</p>
-                    )}
-                    {canCheckAvailability && (
-                      <>
-                        <div className="online-calendar-heading">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="small"
-                            aria-label="Semana anterior"
-                            disabled={weekStart <= today}
-                            onClick={() => moveWeek(-7)}
-                          >
-                            <ChevronLeft size={18} />
-                          </Button>
-                          <strong>{monthAndYear.format(localDate(weekStart, '12:00'))}</strong>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="small"
-                            aria-label="Semana siguiente"
-                            onClick={() => moveWeek(7)}
-                          >
-                            <ChevronRight size={18} />
-                          </Button>
-                        </div>
-                        <div
-                          className="online-calendar-days"
-                          role="group"
-                          aria-label="Días de reserva"
+                <form
+                  className="booking-wizard-form"
+                  data-final-step={step === 2}
+                  onSubmit={submit}
+                >
+                  <ol className="booking-progress" aria-label="Pasos de la reserva">
+                    {bookingSteps.map((label, index) => (
+                      <li key={label} aria-current={index === step ? 'step' : undefined}>
+                        <span aria-hidden="true">{index + 1}</span> {label}
+                      </li>
+                    ))}
+                  </ol>
+                  <aside
+                    className={`booking-summary ${step === 2 || summaryOpen ? 'is-expanded' : ''}`}
+                    aria-labelledby="booking-summary-title"
+                  >
+                    <div className="booking-summary-heading">
+                      <h2 id="booking-summary-title">Tu cita</h2>
+                      {step !== 2 && (
+                        <button
+                          className="booking-summary-toggle"
+                          type="button"
+                          aria-expanded={summaryOpen}
+                          aria-controls="booking-summary-details"
+                          onClick={() => setSummaryOpen(!summaryOpen)}
                         >
-                          {days.map((day, index) => {
-                            const daySlots = availability[index];
-                            const available =
-                              daySlots.isSuccess && daySlots.data.length > 0 && day >= today;
-                            const dayLabel = fullDay.format(localDate(day, '12:00'));
-                            return (
-                              <button
-                                key={day}
-                                type="button"
-                                disabled={!available}
-                                aria-pressed={day === date}
-                                aria-label={`${dayLabel}${daySlots.isSuccess && !available ? ', sin huecos' : ''}`}
-                                onClick={() => {
-                                  setDate(day);
-                                  setStart('');
-                                }}
-                              >
-                                <span>{shortDay.format(localDate(day, '12:00'))}</span>
-                                <strong>{Number(day.slice(-2))}</strong>
+                          {summaryOpen ? 'Ocultar resumen' : 'Ver resumen'}
+                        </button>
+                      )}
+                    </div>
+                    {step !== 2 && (
+                      <p className="booking-summary-compact">
+                        {currentQuote
+                          ? bookingPrice(currentQuote.price, currentQuote.priceMax)
+                          : (pet?.name ?? 'Elige una mascota')}
+                      </p>
+                    )}
+                    <div id="booking-summary-details" className="booking-summary-details">
+                      {!pet && <p>Aquí verás los detalles de tu cita a medida que avances.</p>}
+                      {pet && (
+                        <dl>
+                          <div>
+                            <dt>Mascota</dt>
+                            <dd>{pet.name}</dd>
+                            {step !== 0 && (
+                              <button type="button" disabled={pending} onClick={() => goToStep(0)}>
+                                Cambiar mascota
                               </button>
-                            );
-                          })}
-                        </div>
-                        {availability.some((day) => day.isFetching) && (
-                          <p role="status">Buscando huecos…</p>
-                        )}
-                        {availabilityError && <Notice error>{availabilityError.message}</Notice>}
-                        {date && slots?.isSuccess && !slots.data.length && (
-                          <p>No quedan huecos para esta fecha.</p>
-                        )}
-                        {!date &&
-                          availability.every((day) => day.isSuccess && !day.data.length) && (
-                            <p>No quedan huecos en estos días. Prueba con la semana siguiente.</p>
-                          )}
-                        {!!slots?.data?.length && !slots.isError && (
-                          <fieldset
-                            className="online-calendar-times"
-                            disabled={slots.isFetching || pending}
-                          >
-                            <legend>Horas disponibles</legend>
+                            )}
+                          </div>
+                          {selected && (
                             <div>
-                              {slots.data.map((slot) => (
-                                <label key={slot}>
-                                  <input
-                                    type="radio"
-                                    name="online-time"
-                                    checked={start === slot}
-                                    onChange={() => setStart(slot)}
-                                  />
-                                  <span>{slot.slice(11, 16)}</span>
-                                </label>
-                              ))}
+                              <dt>Servicio</dt>
+                              <dd>{selected.name}</dd>
+                              {quote.data?.availableExtras
+                                .filter((extra) => extraIds.includes(extra.id))
+                                .map((extra) => (
+                                  <dd key={extra.id}>{extra.name}</dd>
+                                ))}
+                              {hasKnots && <dd>Con aviso de nudos</dd>}
+                              {step === 2 && (
+                                <button
+                                  type="button"
+                                  disabled={pending}
+                                  onClick={() => goToStep(1)}
+                                >
+                                  Cambiar servicio
+                                </button>
+                              )}
                             </div>
+                          )}
+                          {currentQuote && (
+                            <div>
+                              <dt>Precio y duración</dt>
+                              <dd>
+                                {bookingPrice(currentQuote.price, currentQuote.priceMax)} ·{' '}
+                                {currentQuote.duration} min
+                              </dd>
+                            </div>
+                          )}
+                          {date && (
+                            <div>
+                              <dt>Fecha y hora</dt>
+                              <dd>
+                                {fullDay.format(localDate(date, '12:00'))}
+                                {availableStart && ` · ${start.slice(11, 16)}`}
+                              </dd>
+                              {step !== 2 && (
+                                <button
+                                  type="button"
+                                  disabled={!currentQuote}
+                                  onClick={() => goToStep(2)}
+                                >
+                                  Cambiar fecha y hora
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </dl>
+                      )}
+                    </div>
+                  </aside>
+                  <section
+                    className="booking-wizard-step form-stack"
+                    aria-labelledby="booking-step-heading"
+                  >
+                    <h2 id="booking-step-heading" ref={stepHeading} tabIndex={-1}>
+                      {bookingSteps[step]}
+                    </h2>
+                    {step === 0 && (
+                      <fieldset className="booking-options">
+                        <legend>¿Para quién es la cita?</legend>
+                        {pets.data.map((entry) => (
+                          <label key={entry.id} className="booking-option">
+                            <input
+                              type="radio"
+                              name="online-pet"
+                              checked={petId === entry.id}
+                              onChange={() => {
+                                setPet(entry.id);
+                                clearOptions();
+                              }}
+                            />
+                            <PawPrint size={21} aria-hidden="true" />
+                            <span>
+                              <strong>{entry.name}</strong>
+                              <small>
+                                {[entry.species, entry.breed, entry.weight && `${entry.weight} kg`]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </small>
+                            </span>
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
+                    {step === 1 && (
+                      <>
+                        {business.isPending && <p role="status">Cargando servicios…</p>}
+                        {!!services?.length && (
+                          <fieldset className="booking-options">
+                            <legend>¿Qué servicio necesitas?</legend>
+                            {services.map((service) => (
+                              <label key={service.id} className="booking-option">
+                                <input
+                                  type="radio"
+                                  name="online-service"
+                                  checked={serviceId === service.id}
+                                  onChange={() => {
+                                    setService(service.id);
+                                    clearOptions();
+                                  }}
+                                />
+                                <Scissors size={21} aria-hidden="true" />
+                                <span>
+                                  <strong>{service.name}</strong>
+                                  {service.description && <small>{service.description}</small>}
+                                </span>
+                              </label>
+                            ))}
                           </fieldset>
+                        )}
+                        {services?.length === 0 && (
+                          <p>No hay servicios disponibles para reservar online para {pet?.name}.</p>
+                        )}
+                        {contactRequired && (
+                          <Notice>
+                            Para servicios que requieren contacto previo,{' '}
+                            <Link to="/#contacto">contacta con Nazaret</Link>.
+                          </Notice>
+                        )}
+                        {canQuote && (
+                          <BookingExtras
+                            quote={quote}
+                            selected={extraIds}
+                            hasKnots={hasKnots}
+                            onKnotsChange={(checked) => {
+                              setHasKnots(checked);
+                              setStart('');
+                            }}
+                            onChange={(ids) => {
+                              setExtras(ids);
+                              setStart('');
+                            }}
+                          />
                         )}
                       </>
                     )}
+                    {step === 2 && (
+                      <div className="online-calendar">
+                        <p>
+                          Mostramos los huecos libres de la agenda para este servicio. Hora de
+                          Madrid.
+                        </p>
+                        <Field label="Fecha" htmlFor="online-date">
+                          <input
+                            id="online-date"
+                            type="date"
+                            min={today}
+                            disabled={!canCheckAvailability || pending}
+                            value={date}
+                            onChange={(event) => {
+                              const next = event.target.value;
+                              setDate(next);
+                              if (next >= today && !days.includes(next)) setWeekStart(next);
+                              setStart('');
+                            }}
+                          />
+                        </Field>
+                        {!currentQuote && quote.isError && (
+                          <Notice error>{quote.error.message}</Notice>
+                        )}
+                        {canCheckAvailability && (
+                          <>
+                            <div className="online-calendar-heading">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="small"
+                                aria-label="Semana anterior"
+                                disabled={weekStart <= today || pending}
+                                onClick={() => moveWeek(-7)}
+                              >
+                                <ChevronLeft size={18} />
+                              </Button>
+                              <strong>{monthAndYear.format(localDate(weekStart, '12:00'))}</strong>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="small"
+                                aria-label="Semana siguiente"
+                                disabled={pending}
+                                onClick={() => moveWeek(7)}
+                              >
+                                <ChevronRight size={18} />
+                              </Button>
+                            </div>
+                            <div
+                              className="online-calendar-days"
+                              role="group"
+                              aria-label="Días de reserva"
+                            >
+                              {days.map((day, index) => {
+                                const daySlots = availability[index];
+                                const available =
+                                  daySlots.isSuccess && daySlots.data.length > 0 && day >= today;
+                                const dayLabel = fullDay.format(localDate(day, '12:00'));
+                                return (
+                                  <button
+                                    key={day}
+                                    type="button"
+                                    disabled={!available || pending}
+                                    aria-pressed={day === date}
+                                    aria-label={`${dayLabel}${daySlots.isSuccess && !available ? ', sin huecos' : ''}`}
+                                    onClick={() => {
+                                      setDate(day);
+                                      setStart('');
+                                    }}
+                                  >
+                                    <span>{shortDay.format(localDate(day, '12:00'))}</span>
+                                    <strong>{Number(day.slice(-2))}</strong>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {availability.some((day) => day.isFetching) && (
+                              <p role="status">Buscando huecos…</p>
+                            )}
+                            {availabilityError && (
+                              <Notice error>{availabilityError.message}</Notice>
+                            )}
+                            {date && slots?.isSuccess && !slots.data.length && (
+                              <p>No quedan huecos para esta fecha.</p>
+                            )}
+                            {!date &&
+                              availability.every((day) => day.isSuccess && !day.data.length) && (
+                                <p>
+                                  No quedan huecos en estos días. Prueba con la semana siguiente.
+                                </p>
+                              )}
+                            {!!slots?.data?.length && !slots.isError && (
+                              <fieldset
+                                className="online-calendar-times"
+                                disabled={slots.isFetching || pending}
+                              >
+                                <legend>Horas disponibles</legend>
+                                <div>
+                                  {slots.data.map((slot) => (
+                                    <label key={slot}>
+                                      <input
+                                        type="radio"
+                                        name="online-time"
+                                        checked={start === slot}
+                                        onChange={() => setStart(slot)}
+                                      />
+                                      <span>{slot.slice(11, 16)}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                              </fieldset>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
                   </section>
-                  <Button
-                    type="submit"
-                    disabled={
-                      !canCheckAvailability || !availableStart || pending || quote.isFetching
-                    }
-                  >
-                    {(quote.data?.requiresApproval ??
-                    (pet && selected && bookingModeFor(selected, pet.species) === 'APPROVAL'))
-                      ? 'Solicitar cita'
-                      : 'Confirmar cita'}
-                  </Button>
+                  <div className="booking-wizard-actions">
+                    {step > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => goToStep(step - 1)}
+                      >
+                        Atrás
+                      </Button>
+                    )}
+                    {step < 2 ? (
+                      <Button
+                        key="continue"
+                        type="button"
+                        disabled={step === 0 ? !pet : !currentQuote}
+                        onClick={() => goToStep(step + 1)}
+                      >
+                        Continuar
+                      </Button>
+                    ) : (
+                      <Button
+                        key="confirm"
+                        type="submit"
+                        disabled={!currentQuote || !availableStart || pending}
+                      >
+                        {requiresApproval ? 'Solicitar cita' : 'Confirmar cita'}
+                      </Button>
+                    )}
+                  </div>
                 </form>
               )}
             </>

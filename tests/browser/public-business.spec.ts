@@ -104,6 +104,12 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.route('**/api/auth/client/appointments/quote?*', (route) =>
     route.fulfill({ json: { price: 24.5, duration: 45, availableExtras: [] } }),
   );
+  await page.route('**/api/auth/client/appointments/availability?*', (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route('**/api/auth/client/whatsapp-reminders', (route) =>
+    route.fulfill({ json: { phone: '', optedIn: false } }),
+  );
   await page.route('**/api/auth/client/appointments', (route) => route.fulfill({ json: [] }));
   await page.getByRole('link', { name: 'Crear una cuenta' }).click();
   await page.getByLabel('Tu nombre').fill('Clara Prueba');
@@ -121,7 +127,10 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await expect(page).toHaveURL(/\/mi-espacio$/);
   await page.getByRole('link', { name: 'Continuar con mi reserva' }).click();
   await expect(page).toHaveURL(/\/reservar\?servicio=bano-publicado$/);
-  await expect(page.getByLabel('Servicio')).toHaveValue('bano-publicado');
+  await page.getByRole('radio', { name: /Milo/ }).check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('radio', { name: /Baño/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();
 });
 
