@@ -197,7 +197,9 @@ test('establece la primera contraseña y entra en la cuenta creada en peluquerí
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Guardar contraseña y entrar' }).click();
   await expect(page).toHaveURL(/\/mi-espacio$/);
-  await expect(page.getByRole('heading', { name: 'Lúa' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hola, Ana' })).toBeVisible();
+  await expect(page.getByText('Verificación de correo pendiente.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lúa' })).toHaveCount(0);
 });
 
 test('reserva por pasos y conserva las selecciones al volver atrás', async ({ page }) => {
@@ -358,9 +360,13 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await expect(page.getByRole('heading', { name: 'Milo · Baño' })).toBeVisible();
 });
 
-test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async ({ page }) => {
+test('mantiene el perfil visible y bloquea sus funciones hasta verificar el correo', async ({
+  page,
+}) => {
+  let emailVerified = false;
   let preference = { phone: '', optedIn: false };
   await page.route('**/api/auth/client/whatsapp-reminders', (route) => {
+    expect(emailVerified).toBe(true);
     if (route.request().method() === 'PUT') {
       expect(route.request().postDataJSON()).toEqual({ phone: '600 123 456', optedIn: true });
       preference = { phone: '34600123456', optedIn: true };
@@ -393,7 +399,7 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await page.route('**/api/auth/client/me', (route) => {
     expect(route.request().headers().authorization).toBe('Bearer client-test');
     return route.fulfill({
-      json: { name: 'Clara Prueba', email: 'clara@example.com', emailVerified: false },
+      json: { name: 'Clara Prueba', email: 'clara@example.com', emailVerified },
     });
   });
   await page.goto('/registro');
@@ -415,21 +421,24 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await expect(page.getByRole('heading', { name: 'Hola, Clara Prueba' })).toBeVisible();
   await expect(page.locator('.client-profile-welcome').getByText('Mi perfil')).toBeVisible();
   await expect(page.getByText('Correo electrónico: clara@example.com')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Mis mascotas' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Mis citas', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mis mascotas' })).toHaveCount(0);
+  await expect(page.locator('.client-profile-welcome').getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toHaveCount(0);
   await expect(page.getByText('Verificación de correo pendiente.')).toBeVisible();
+  await expect(
+    page.getByText('Verifica tu correo para acceder a las funciones de tu cuenta.'),
+  ).toBeVisible();
+  await page.goto('/reservar?seccion=citas');
+  await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);
+  await page.goto('/mi-espacio#recordatorios');
+  await expect(page.locator('#recordatorios')).toHaveCount(0);
   await accountMenu.click();
   const accountLinks = page.getByRole('navigation', { name: 'Mi cuenta', exact: true });
   await expect(accountLinks.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute(
     'href',
     '/mi-espacio',
   );
-  await expect(accountLinks.getByRole('link', { name: 'Mis citas' })).toHaveAttribute(
-    'href',
-    '/reservar?seccion=citas',
-  );
-  await expect(accountLinks.getByRole('link')).toHaveCount(2);
+  await expect(accountLinks.getByRole('link')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(accountMenu).toBeFocused();
   await expect(accountLinks).toBeHidden();
@@ -437,11 +446,6 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await accountLinks.getByRole('link', { name: 'Mi perfil' }).click();
   await expect(page).toHaveURL(/\/mi-espacio$/);
   await expect(accountLinks).toBeHidden();
-  await page.getByLabel('Teléfono para recordatorios').fill('600 123 456');
-  await page.getByLabel(/acepto recibir recordatorios/).check();
-  await page.getByRole('button', { name: 'Guardar preferencias' }).click();
-  await expect(page.getByText('Preferencias guardadas.')).toBeVisible();
-  await expect(page.getByText('Avisos activados')).toBeVisible();
   await accountMenu.click();
   await page
     .locator('#public-account-panel')
@@ -454,5 +458,12 @@ test('registra, cierra sesión y vuelve a entrar sin verificar el correo', async
   await page.getByLabel('Contraseña').fill('client-test-password');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('heading', { name: 'Hola, Clara Prueba' })).toBeVisible();
-  await expect(page.getByLabel(/acepto recibir recordatorios/)).toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toHaveCount(0);
+  emailVerified = true;
+  await expect(page.getByRole('heading', { name: 'Avisos por WhatsApp' })).toBeVisible();
+  await page.getByLabel('Teléfono para recordatorios').fill('600 123 456');
+  await page.getByLabel(/acepto recibir recordatorios/).check();
+  await page.getByRole('button', { name: 'Guardar preferencias' }).click();
+  await expect(page.getByText('Preferencias guardadas.')).toBeVisible();
+  await expect(page.getByText('Avisos activados')).toBeVisible();
 });

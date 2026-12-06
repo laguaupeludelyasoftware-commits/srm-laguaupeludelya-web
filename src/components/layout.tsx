@@ -200,9 +200,11 @@ export function PublicLayout() {
                     <Link to="/mi-espacio">
                       <UserRound size={17} /> Mi perfil
                     </Link>
-                    <Link to="/reservar?seccion=citas">
-                      <CalendarDays size={17} /> Mis citas
-                    </Link>
+                    {profile.emailVerified && (
+                      <Link to="/reservar?seccion=citas">
+                        <CalendarDays size={17} /> Mis citas
+                      </Link>
+                    )}
                   </nav>
                   <div className="public-account-bottom">
                     <button type="button" onClick={logout}>

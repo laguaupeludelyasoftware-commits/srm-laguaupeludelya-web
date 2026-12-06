@@ -374,22 +374,26 @@ export function ClientProfileHero({
           <Mail size={16} aria-hidden="true" />
           <span>Correo electrónico: {email}</span>
         </p>
-        <div className="client-profile-actions">
-          <Button asChild>
-            <Link to={booking ?? '/reservar'}>
-              {emailVerified && booking ? 'Continuar con mi reserva' : 'Solicitar cita'}
-              <ArrowRight size={17} aria-hidden="true" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/reservar?seccion=citas">
-              <CalendarDays size={17} aria-hidden="true" /> Mis citas
-            </Link>
-          </Button>
-        </div>
-        <a className="inline-link client-profile-whatsapp-link" href="#recordatorios">
-          Configurar avisos de WhatsApp
-        </a>
+        {emailVerified && (
+          <>
+            <div className="client-profile-actions">
+              <Button asChild>
+                <Link to={booking ?? '/reservar'}>
+                  {booking ? 'Continuar con mi reserva' : 'Solicitar cita'}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/reservar?seccion=citas">
+                  <CalendarDays size={17} aria-hidden="true" /> Mis citas
+                </Link>
+              </Button>
+            </div>
+            <a className="inline-link client-profile-whatsapp-link" href="#recordatorios">
+              Configurar avisos de WhatsApp
+            </a>
+          </>
+        )}
       </div>
       <div className="client-profile-art">
         <PawPrint strokeWidth={1} aria-hidden="true" />
@@ -404,7 +408,7 @@ export function ClientAccount() {
   const { hash, state } = useLocation();
   const booking = bookingReturnTo(state?.returnTo);
   const token = getClientToken();
-  const profile = useClientProfile(token);
+  const profile = useClientProfile(token, true);
   const business = usePublicBusiness();
   useEffect(() => {
     if (hash && profile.data) {
@@ -434,20 +438,23 @@ export function ClientAccount() {
           {!profile.data.emailVerified && (
             <section className="panel client-profile-verification" aria-labelledby="profile-verify">
               <h2 id="profile-verify">Verificación de correo pendiente.</h2>
+              <p>Verifica tu correo para acceder a las funciones de tu cuenta.</p>
               <PendingEmailVerification
                 token={token}
                 availableAt={profile.data.verificationResendAvailableAt}
               />
             </section>
           )}
-          <div className="client-profile-content">
-            <div id="mascotas" className="client-account-anchor">
-              <ClientPets token={token} />
+          {profile.data.emailVerified && (
+            <div className="client-profile-content">
+              <div id="mascotas" className="client-account-anchor">
+                <ClientPets token={token} />
+              </div>
+              <div id="recordatorios" className="client-account-anchor">
+                <ReminderPreference token={token} />
+              </div>
             </div>
-            <div id="recordatorios" className="client-account-anchor">
-              <ReminderPreference token={token} />
-            </div>
-          </div>
+          )}
         </>
       )}
     </section>
@@ -468,10 +475,7 @@ export function ClientBooking() {
       />
     );
   }
-  if (
-    profile.data?.emailVerified === false &&
-    new URLSearchParams(location.search).get('seccion') !== 'citas'
-  ) {
+  if (profile.data?.emailVerified === false) {
     return (
       <Navigate
         to={emailVerificationPendingPath}
