@@ -21,6 +21,7 @@ import type { BookingMode } from '../../data/public-business';
 import { ownerToken } from './OwnerAccess';
 import { CatalogExtras, useCatalogExtras } from './CatalogExtras';
 import { CatalogVariants } from './CatalogVariants';
+import { CatalogBreeds } from './CatalogBreeds';
 import { CatalogWorkspace } from './CatalogWorkspace';
 import {
   ManagementPagination,
@@ -77,6 +78,7 @@ export function CatalogPage() {
   });
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [showExtras, setShowExtras] = useState(false);
+  const [showBreeds, setShowBreeds] = useState(false);
   const [variantService, setVariantService] = useState<ManagedService | null>(null);
   const [requiresMatchingTariff, setRequiresMatchingTariff] = useState(false);
   const [message, setMessage] = useState('');
@@ -215,6 +217,9 @@ export function CatalogPage() {
   }
   if (showExtras) {
     return <CatalogExtras onClose={() => setShowExtras(false)} />;
+  }
+  if (showBreeds) {
+    return <CatalogBreeds onClose={() => setShowBreeds(false)} />;
   }
   if (variantService) {
     return <CatalogVariants service={variantService} onClose={() => setVariantService(null)} />;
@@ -601,9 +606,14 @@ export function CatalogPage() {
         <p className="muted">
           Crea primero los extras. Después podrás añadirlos al crear o editar un servicio.
         </p>
-        <Button variant="outline" onClick={() => setShowExtras(true)}>
-          Gestionar extras
-        </Button>
+        <div className="catalog-extra-card-actions">
+          <Button variant="outline" onClick={() => setShowExtras(true)}>
+            Gestionar extras
+          </Button>
+          <Button variant="outline" onClick={() => setShowBreeds(true)}>
+            Gestionar razas
+          </Button>
+        </div>
       </div>
       <div className="list-toolbar">
         <ManagementSearchField
