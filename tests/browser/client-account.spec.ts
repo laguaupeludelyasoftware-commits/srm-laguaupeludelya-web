@@ -239,6 +239,7 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
             price: 20,
             duration: 30,
           })),
+          { id: 'consultation', name: 'Consulta', species: ['Perro'], bookingMode: 'CONTACT' },
           {
             id: 'bath',
             name: 'Baño',
@@ -262,6 +263,16 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
       });
     }
     const withExtra = params.has('extraIds', 'brush');
+    const extras = [{ id: 'brush', name: 'Cepillado', price: 5, duration: 10, active: true }];
+    if (params.get('serviceId') === 'service-2') {
+      return route.fulfill({
+        json: {
+          price: withExtra ? 25 : 20,
+          duration: withExtra ? 40 : 30,
+          availableExtras: extras,
+        },
+      });
+    }
     return route.fulfill({
       json: {
         price: withExtra ? 30 : 25,
@@ -269,7 +280,7 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
         duration: withExtra ? 55 : 45,
         variantName: 'Pelo corto',
         appliedTariff: { name: 'Pelo corto', price: 25, priceMax: 32, duration: 45 },
-        availableExtras: [{ id: 'brush', name: 'Cepillado', price: 5, duration: 10, active: true }],
+        availableExtras: extras,
       },
     });
   });
@@ -336,6 +347,15 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await page.getByRole('radio', { name: 'Servicio 1', exact: true }).check();
   await expect(page.getByRole('link', { name: 'Consultar con Nazaret' })).toBeVisible();
   await expect(next).toBeDisabled();
+  await page.getByRole('radio', { name: 'Servicio 2', exact: true }).check();
+  await expect(page.getByRole('link', { name: /Nazaret/i })).toHaveCount(0);
+  await next.click();
+  await expect(page.getByText('Precio base del servicio')).toBeVisible();
+  await page.getByRole('checkbox', { name: /Cepillado/ }).check();
+  await expect(
+    page.getByRole('region', { name: 'Tarifa y extras' }).getByRole('status'),
+  ).toContainText('40 min');
+  await page.getByRole('button', { name: 'Atrás', exact: true }).click();
   await servicePages.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('radio', { name: 'Baño' }).check();
   const tariff = page.getByText('Tarifa aplicada', { exact: true });

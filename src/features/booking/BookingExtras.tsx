@@ -118,21 +118,19 @@ export function BookingExtras({
     const { data } = quote;
     return (
       <div className="customer-booking-pricing">
-        {(tariff || data.variantName) && (
-          <div className="customer-booking-tariff">
-            <PawPrint size={21} aria-hidden="true" />
-            <div>
-              <span>Tarifa aplicada</span>
-              <strong>{tariff?.name ?? data.variantName}</strong>
-            </div>
-            {tariff && (
-              <div className="customer-booking-tariff-values">
-                <strong>{bookingPrice(tariff.price, tariff.priceMax)}</strong>
-                <span>{tariff.duration} min</span>
-              </div>
-            )}
+        <div className="customer-booking-tariff">
+          <PawPrint size={21} aria-hidden="true" />
+          <div>
+            <span>{tariff || data.variantName ? 'Tarifa aplicada' : 'Tarifa del servicio'}</span>
+            <strong>{tariff?.name ?? data.variantName ?? 'Precio base del servicio'}</strong>
           </div>
-        )}
+          {tariff && (
+            <div className="customer-booking-tariff-values">
+              <strong>{bookingPrice(tariff.price, tariff.priceMax)}</strong>
+              <span>{tariff.duration} min</span>
+            </div>
+          )}
+        </div>
         {(data.availableExtras.length > 0 || !!data.knotMinutes) && (
           <div className="customer-booking-options">
             {data.availableExtras.length > 0 && (

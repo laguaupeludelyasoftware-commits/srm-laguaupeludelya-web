@@ -134,10 +134,14 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('radio', { name: /Baño/ })).toBeChecked();
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('heading', { name: 'Tarifa y extras' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('heading', { name: 'Fecha y hora' })).toBeVisible();
+  await expect(page.getByText('Precio base', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Pasos de la reserva' }).getByText('Tarifa y extras'),
+  ).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Atrás', exact: true }).click();
+  await expect(page.getByRole('radio', { name: /Baño/ })).toBeChecked();
 });
 
 test('protege el acceso directo al asistente de demostración', async ({ page }) => {

@@ -219,6 +219,7 @@ export function OnlineBooking({
     (currentServicePage + 1) * servicesPerPage,
   );
   const contactRequired =
+    !selected &&
     pet &&
     business.data?.services.some(
       (service) =>
@@ -235,6 +236,16 @@ export function OnlineBooking({
   const canCheckAvailability =
     !showingVisits && !bookingBlocked && canQuote && quote.isSuccess && !quote.isPlaceholderData;
   const currentQuote = canCheckAvailability && !quote.isFetching ? quote.data : undefined;
+  const skipPricing = !!(
+    quote.data &&
+    !quote.data.appliedTariff &&
+    !quote.data.variantName &&
+    !quote.data.availableExtras.length &&
+    !quote.data.knotMinutes
+  );
+  const visibleSteps = bookingSteps
+    .map((label, index) => ({ label, index }))
+    .filter(({ index }) => index !== pricingStep || !skipPricing);
   const requiresApproval =
     quote.data?.requiresApproval ??
     (pet && selected && bookingModeFor(selected, pet.species) === 'APPROVAL');
@@ -489,9 +500,9 @@ export function OnlineBooking({
               {pets.data && pets.data.length > 0 && (
                 <form className="booking-wizard-form" onSubmit={submit}>
                   <ol className="booking-wizard-progress" aria-label="Pasos de la reserva">
-                    {bookingSteps.map((label, index) => (
+                    {visibleSteps.map(({ label, index }, position) => (
                       <li key={label} aria-current={index === step ? 'step' : undefined}>
-                        <span aria-hidden="true">{index + 1}</span> {label}
+                        <span aria-hidden="true">{position + 1}</span> {label}
                       </li>
                     ))}
                   </ol>
@@ -604,6 +615,14 @@ export function OnlineBooking({
                       )}
                     {step === timeStep && (
                       <div className="online-calendar">
+                        {skipPricing && currentQuote && (
+                          <p>
+                            <strong>Precio base</strong> ·{' '}
+                            {bookingPrice(currentQuote.price, currentQuote.priceMax)}
+                            {' · '}
+                            {currentQuote.duration} min
+                          </p>
+                        )}
                         <p>
                           Mostramos los huecos libres de la agenda para este servicio. Hora de
                           Madrid.
@@ -741,7 +760,11 @@ export function OnlineBooking({
                         </div>
                         <div>
                           <dt>Tarifa y extras</dt>
-                          {currentQuote.variantName && <dd>{currentQuote.variantName}</dd>}
+                          <dd>
+                            {currentQuote.appliedTariff?.name ??
+                              currentQuote.variantName ??
+                              'Precio base del servicio'}
+                          </dd>
                           {currentQuote.availableExtras
                             .filter((extra) => extraIds.includes(extra.id))
                             .map((extra) => (
@@ -749,15 +772,17 @@ export function OnlineBooking({
                             ))}
                           {hasKnots && <dd>Con aviso de nudos</dd>}
                           {!extraIds.length && !hasKnots && <dd>Sin extras</dd>}
-                          <dd>
-                            <button
-                              type="button"
-                              disabled={pending}
-                              onClick={() => goToStep(pricingStep)}
-                            >
-                              Revisar tarifa y extras
-                            </button>
-                          </dd>
+                          {!skipPricing && (
+                            <dd>
+                              <button
+                                type="button"
+                                disabled={pending}
+                                onClick={() => goToStep(pricingStep)}
+                              >
+                                Revisar tarifa y extras
+                              </button>
+                            </dd>
+                          )}
                         </div>
                         <div>
                           <dt>Fecha y hora</dt>
@@ -795,7 +820,7 @@ export function OnlineBooking({
                         type="button"
                         variant="outline"
                         disabled={pending}
-                        onClick={() => goToStep(step - 1)}
+                        onClick={() => goToStep(step === timeStep && skipPricing ? 1 : step - 1)}
                       >
                         Atrás
                       </Button>
@@ -807,7 +832,7 @@ export function OnlineBooking({
                         disabled={
                           step === timeStep ? !canConfirm : step === 0 ? !pet : !currentQuote
                         }
-                        onClick={() => goToStep(step + 1)}
+                        onClick={() => goToStep(step === 1 && skipPricing ? timeStep : step + 1)}
                       >
                         Continuar
                       </Button>

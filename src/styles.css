@@ -448,6 +448,9 @@ legend {
   padding: 0;
   list-style: none;
 }
+.booking-wizard-progress:has(> :last-child:nth-child(4)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .booking-wizard-progress li {
   display: flex;
   align-items: center;
