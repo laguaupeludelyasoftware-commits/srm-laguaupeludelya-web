@@ -265,9 +265,10 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
     return route.fulfill({
       json: {
         price: withExtra ? 30 : 25,
+        priceMax: withExtra ? 37 : 32,
         duration: withExtra ? 55 : 45,
         variantName: 'Pelo corto',
-        appliedTariff: { name: 'Pelo corto', price: 25, duration: 45 },
+        appliedTariff: { name: 'Pelo corto', price: 25, priceMax: 32, duration: 45 },
         availableExtras: [{ id: 'brush', name: 'Cepillado', price: 5, duration: 10, active: true }],
       },
     });
@@ -289,7 +290,7 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
         hasKnots: false,
         expectedPrice: 30,
         expectedDuration: 55,
-        expectedPriceMax: 30,
+        expectedPriceMax: 37,
       });
       booked = true;
       return route.fulfill({ status: 201 });
@@ -347,7 +348,7 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   }
   const expandSummary = page.getByRole('button', { name: 'Ver resumen' });
   if (await expandSummary.isVisible()) await expandSummary.click();
-  await expect(summary.getByText('Milo', { exact: true })).toBeVisible();
+  await expect(summary.locator('dd').filter({ hasText: /^Milo$/ })).toBeVisible();
   await expect(summary.getByText('Baño', { exact: true })).toBeVisible();
   await next.click();
   await expect(progress.locator('[aria-current="step"]')).toContainText('Fecha y hora');
@@ -361,10 +362,19 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await next.click();
   await expect(page.getByRole('radio', { name: '10:00' })).toBeChecked();
   await summary.getByRole('button', { name: 'Cambiar servicio' }).click();
-  await page.getByRole('checkbox', { name: /Cepillado/ }).check();
+  const extra = page.getByRole('checkbox', { name: /Cepillado/ });
+  const pricing = page.getByRole('region', { name: 'Servicio' }).getByRole('status');
+  await extra.check();
+  await expect(pricing).toContainText(/30.*37/);
+  await expect(pricing).toContainText('55 min');
+  await expect(page.getByText('Añadido', { exact: true })).toBeVisible();
+  await extra.uncheck();
+  await expect(pricing).toContainText(/25.*32/);
+  await expect(pricing).toContainText('45 min');
+  await extra.check();
   await next.click();
   await expect(summary.getByText('Cepillado')).toBeVisible();
-  await expect(summary.getByText(/30.*55 min/)).toBeVisible();
+  await expect(summary.getByText(/30.*37.*55 min/)).toBeVisible();
   await expect(page.getByRole('radio', { name: '10:00' })).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();
   await page.getByRole('radio', { name: '10:00' }).check();

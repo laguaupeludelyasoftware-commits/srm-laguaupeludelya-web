@@ -562,7 +562,7 @@ export function OnlineBooking({
                           )}
                           {currentQuote && (
                             <div>
-                              <dt>Precio y duración</dt>
+                              <dt>Total orientativo</dt>
                               <dd>
                                 {bookingPrice(currentQuote.price, currentQuote.priceMax)} ·{' '}
                                 {currentQuote.duration} min
@@ -668,10 +668,10 @@ export function OnlineBooking({
                             <Link to="/#contacto">contacta con Nazaret</Link>.
                           </Notice>
                         )}
-                        {canQuote && (
+                        {canQuote && pet && (
                           <BookingExtras
                             quote={quote}
-                            showContact
+                            customerPet={pet.name}
                             selected={extraIds}
                             hasKnots={hasKnots}
                             onKnotsChange={(checked) => {
