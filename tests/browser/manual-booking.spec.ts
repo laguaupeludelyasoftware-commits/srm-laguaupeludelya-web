@@ -261,7 +261,9 @@ test('mantiene las tarjetas de servicios a la misma altura con textos largos', a
   expect(await title.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });
 
-test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', async ({ page }) => {
+test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', async ({
+  page,
+}) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   let requiresMatchingTariff = false;
@@ -293,6 +295,11 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
     }),
   );
   let saved: object | undefined;
+  await page.route('**/api/management/services/bath/variants/variant', (route) => {
+    expect(route.request().method()).toBe('DELETE');
+    saved = undefined;
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/management/services/bath/variants', (route) => {
     if (route.request().method() === 'POST') {
       saved = route.request().postDataJSON();
@@ -334,7 +341,22 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   await page.getByLabel('Duración (minutos)', { exact: true }).fill('60');
   await page.getByRole('button', { name: 'Guardar tarifa' }).click();
   await expect(page.getByText('Tramo largo')).toBeVisible();
-  await expect(page.getByText(/Prioridad 10 · Desactivado/)).toBeVisible();
+  await expect(page.getByText(/Prioridad 10/)).toBeVisible();
+  await expect(page.getByText('Desactivada')).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Buscar tarifas' });
+  await search.fill('sin resultados');
+  await expect(page.getByText('No hay tarifas que coincidan con la búsqueda.')).toBeVisible();
+  await search.fill('LÁRGO 25');
+  await expect(page.getByRole('heading', { name: 'Tramo largo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Eliminar Tramo largo' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Las citas ya reservadas conservan/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.getByRole('heading', { name: 'Tramo largo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Eliminar Tramo largo' }).click();
+  await dialog.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await expect(page.getByText('Se ha eliminado «Tramo largo».')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tramo largo' })).toHaveCount(0);
 });
 
 test('guarda una cita con un hueco de la API y la recupera al recargar', async ({ page }) => {

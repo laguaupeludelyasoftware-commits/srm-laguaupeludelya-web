@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { Button, Field, Notice } from '../../components/ui';
+import { useRef, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Button, Field, Modal, Notice } from '../../components/ui';
 import { SelectField } from '../../components/SelectField';
 import type { Service } from '../../domain/models';
 import { CatalogWorkspace } from './CatalogWorkspace';
@@ -23,6 +24,17 @@ type Rule = {
 };
 type Variant = { id: string; rule: Rule };
 
+function searchText(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+}
+
+function weightLabel({ minWeight, maxWeight }: Rule) {
+  const format = (weight: number) => weight.toLocaleString('es-ES');
+  if (minWeight == null) return maxWeight == null ? null : `Menos de ${format(maxWeight)} kg`;
+  if (maxWeight == null) return `Desde ${format(minWeight)} kg`;
+  return `De ${format(minWeight)} a menos de ${format(maxWeight)} kg`;
+}
+
 export function CatalogVariants({
   service,
   onClose,
@@ -32,6 +44,11 @@ export function CatalogVariants({
 }) {
   const path = `/api/management/services/${encodeURIComponent(service.id)}/variants`;
   const [editing, setEditing] = useState<Variant | 'new'>();
+  const [removing, setRemoving] = useState<Variant>();
+  const [search, setSearch] = useState('');
+  const [deletedName, setDeletedName] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
   const variants = useQuery({
     queryKey: ['catalog-variants', service.id],
     queryFn: async ({ signal }): Promise<Variant[]> =>
@@ -40,6 +57,30 @@ export function CatalogVariants({
   const current = typeof editing === 'object' ? editing : undefined;
   const priority = Math.min(9999, (variants.data?.[0]?.rule.priority ?? 0) + 10);
   const initial = current?.rule;
+  const terms = searchText(search.trim()).split(/\s+/).filter(Boolean);
+  const visible = variants.data?.filter(({ rule }) => {
+    const text = searchText(
+      [
+        rule.name,
+        rule.species,
+        rule.breed,
+        rule.coat,
+        weightLabel(rule),
+        rule.active ? 'Publicada' : 'Desactivada',
+      ].join(' '),
+    );
+    return terms.every((term) => text.includes(term));
+  });
+  const remove = useMutation({
+    mutationFn: async (variant: Variant) => {
+      await ownerRequest(`${path}/${encodeURIComponent(variant.id)}`, { method: 'DELETE' });
+    },
+    onSuccess: async (_, variant) => {
+      await variants.refetch();
+      setRemoving(undefined);
+      setDeletedName(variant.rule.name);
+    },
+  });
   const save = useMutation({
     mutationFn: async (rule: Rule) => {
       await ownerRequest(current ? `${path}/${encodeURIComponent(current.id)}` : path, {
@@ -80,51 +121,118 @@ export function CatalogVariants({
       title={`Tarifas por mascota · ${service.name}`}
       description="La reserva aplica automáticamente la tarifa publicada que corresponda al peso, el manto y la raza de la mascota."
       onBack={onClose}
-      busy={save.isPending}
+      busy={save.isPending || remove.isPending}
     >
       {variants.isPending && <p role="status">Cargando tarifas…</p>}
       {variants.isError && <Notice error>No se pudieron consultar las tarifas.</Notice>}
       {!editing ? (
-        <div className="form-stack">
+        <div className="catalog-tariffs">
+          <div className="catalog-tariffs-toolbar">
+            <label className="catalog-tariffs-search" htmlFor="variant-search">
+              <span>Buscar tarifas</span>
+              <div>
+                <Search size={18} aria-hidden="true" />
+                <input
+                  id="variant-search"
+                  ref={searchInput}
+                  type="search"
+                  placeholder="Nombre, raza, manto o peso"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
+            </label>
+            <Button
+              type="button"
+              onClick={() => {
+                save.reset();
+                setDeletedName('');
+                setEditing('new');
+              }}
+            >
+              <Plus size={17} aria-hidden="true" /> Nueva tarifa
+            </Button>
+          </div>
+          {deletedName && <Notice>Se ha eliminado «{deletedName}».</Notice>}
+          {variants.data && variants.data.length > 0 && (
+            <p className="muted" role="status">
+              {terms.length ? `${visible?.length} de ` : ''}
+              {variants.data.length} {variants.data.length === 1 ? 'tarifa' : 'tarifas'}
+            </p>
+          )}
           {variants.data?.length === 0 && (
             <p>Añade una tarifa para definir el precio y la duración de una combinación.</p>
           )}
-          {variants.data?.map((variant) => (
-            <div className="catalog-option-row" key={variant.id}>
-              <div>
-                <strong>{variant.rule.name}</strong>
-                <p>
-                  {euros(variant.rule.price)}
-                  {variant.rule.priceMax != null && ` – ${euros(variant.rule.priceMax)}`}
-                  {' · '}
-                  {service.maintenanceBaseId
-                    ? 'Duración del servicio habitual'
-                    : `${variant.rule.duration} min`}{' '}
-                  · Prioridad {variant.rule.priority} ·{' '}
-                  {variant.rule.active ? 'Publicado' : 'Desactivado'}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  save.reset();
-                  setEditing(variant);
-                }}
-              >
-                Editar
+          {variants.data && variants.data.length > 0 && visible?.length === 0 && (
+            <div className="catalog-tariffs-empty">
+              <p>No hay tarifas que coincidan con la búsqueda.</p>
+              <Button type="button" variant="outline" onClick={() => setSearch('')}>
+                Limpiar búsqueda
               </Button>
             </div>
-          ))}
-          <Button
-            type="button"
-            onClick={() => {
-              save.reset();
-              setEditing('new');
-            }}
-          >
-            Nueva tarifa
-          </Button>
+          )}
+          <ul className="catalog-tariffs-list">
+            {visible?.map((variant) => (
+              <li className="catalog-tariff" key={variant.id}>
+                <div className="catalog-tariff-details">
+                  <div className="catalog-tariff-heading">
+                    <h2>{variant.rule.name}</h2>
+                    <span className="catalog-tariff-state" data-active={variant.rule.active}>
+                      {variant.rule.active ? 'Publicada' : 'Desactivada'}
+                    </span>
+                  </div>
+                  <p className="muted">
+                    {[
+                      variant.rule.species,
+                      variant.rule.breed,
+                      variant.rule.coat,
+                      weightLabel(variant.rule),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Para cualquier mascota admitida'}
+                  </p>
+                </div>
+                <div className="catalog-tariff-pricing">
+                  <strong>
+                    {euros(variant.rule.price)}
+                    {variant.rule.priceMax != null && ` – ${euros(variant.rule.priceMax)}`}
+                  </strong>
+                  <p className="muted">
+                    {service.maintenanceBaseId
+                      ? 'Duración del servicio habitual'
+                      : `${variant.rule.duration} min`}{' '}
+                    · Prioridad {variant.rule.priority}
+                  </p>
+                </div>
+                <div className="catalog-tariff-actions">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Editar ${variant.rule.name}`}
+                    onClick={() => {
+                      save.reset();
+                      setEditing(variant);
+                    }}
+                  >
+                    <Pencil size={15} aria-hidden="true" /> Editar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Eliminar ${variant.rule.name}`}
+                    onClick={(event) => {
+                      deleteTrigger.current = event.currentTarget;
+                      remove.reset();
+                      setDeletedName('');
+                      setRemoving(variant);
+                    }}
+                  >
+                    <Trash2 size={15} aria-hidden="true" /> Eliminar
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : (
         <form className="form-stack" onSubmit={submit} key={current?.id ?? String(editing)}>
@@ -275,6 +383,49 @@ export function CatalogVariants({
             Volver a tarifas
           </Button>
         </form>
+      )}
+      {removing && (
+        <Modal
+          title={`Eliminar «${removing.rule.name}»`}
+          description="Las citas ya reservadas conservan su precio, duración y hora."
+          open
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = deleteTrigger.current;
+            (trigger?.isConnected ? trigger : searchInput.current)?.focus();
+          }}
+          onOpenChange={(open) => {
+            if (!open && !remove.isPending) setRemoving(undefined);
+          }}
+        >
+          <div className="form-stack">
+            <p>
+              Las nuevas reservas usarán otra tarifa compatible si existe. Si el servicio exige una
+              tarifa y ninguna coincide, esa mascota no podrá reservar el servicio.
+            </p>
+            {remove.isError && (
+              <Notice error>No se pudo eliminar la tarifa. Inténtalo de nuevo.</Notice>
+            )}
+            <div className="catalog-tariff-actions">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={remove.isPending}
+                onClick={() => setRemoving(undefined)}
+              >
+                Volver
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(removing)}
+              >
+                {remove.isPending ? 'Eliminando…' : 'Confirmar eliminación'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </CatalogWorkspace>
   );
