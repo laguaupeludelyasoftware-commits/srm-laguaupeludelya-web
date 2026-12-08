@@ -12,7 +12,8 @@ test('busca razas por alias y conserva la ficha al editar y retirar', async ({ p
   const breed = {
     id: 'breed-cat',
     name: 'Azul ruso',
-    aliases: 'Russian Blue',
+    aliases: 'Azul de casa',
+    documentedAliases: ['Russian Blue'],
     active: true,
     sourceUrl: 'https://fifeweb.org/cats/breeds/',
     sourceCode: 'RUS',
@@ -26,7 +27,7 @@ test('busca razas por alias y conserva la ficha al editar y retirar', async ({ p
   await page.route('**/api/management/breeds/Gato/breed-cat', (route) => {
     expect(route.request().method()).toBe('PUT');
     const input = route.request().postDataJSON();
-    expect(input).toEqual({ name: 'Gato azul ruso', aliases: 'Russian Blue' });
+    expect(input).toEqual({ name: 'Gato azul ruso', aliases: 'Azul de casa' });
     breed.name = input.name;
     return route.fulfill({ status: 204 });
   });
@@ -44,6 +45,7 @@ test('busca razas por alias y conserva la ficha al editar y retirar', async ({ p
   await page.getByRole('searchbox', { name: 'Buscar razas' }).fill('Russian Blue');
   await expect(page.getByRole('link', { name: /Fuente oficial.*RUS/ })).toBeVisible();
   await page.getByRole('button', { name: 'Editar Azul ruso' }).click();
+  await expect(page.getByText('Nombres documentados: Russian Blue')).toBeVisible();
   await page.getByLabel('Nombre de la raza').fill('Gato azul ruso');
   await page.getByRole('button', { name: 'Guardar raza' }).click();
   await expect(page.getByRole('searchbox', { name: 'Buscar razas' })).toHaveValue('Russian Blue');

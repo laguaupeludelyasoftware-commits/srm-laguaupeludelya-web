@@ -12,6 +12,7 @@ type Breed = {
   id: string;
   name: string;
   aliases: string;
+  documentedAliases?: string[];
   active: boolean;
   sourceUrl: string | null;
   sourceCode: string | null;
@@ -99,7 +100,7 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
           <Field
             label="Alias"
             htmlFor="breed-aliases"
-            hint="Añade otros nombres por los que se conoce la raza."
+            hint="Añade nombres de uso habitual en la peluquería."
           >
             <textarea
               id="breed-aliases"
@@ -109,6 +110,9 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
               rows={3}
             />
           </Field>
+          {!!current?.documentedAliases?.length && (
+            <p className="muted">Nombres documentados: {current.documentedAliases.join(', ')}</p>
+          )}
           {save.isError && <Notice error>{save.error.message}</Notice>}
           <Button type="submit" disabled={busy}>
             Guardar raza
@@ -156,6 +160,9 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
                   <div>
                     <strong>{breed.name}</strong>
                     {breed.aliases && <p className="muted">{breed.aliases}</p>}
+                    {!!breed.documentedAliases?.length && (
+                      <p className="muted">{breed.documentedAliases.join(', ')}</p>
+                    )}
                     {breed.sourceUrl && (
                       <a
                         className="inline-link"
@@ -163,7 +170,7 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Fuente oficial · {breed.sourceCode}
+                        Fuente oficial{breed.sourceCode ? ` · ${breed.sourceCode}` : ''}
                       </a>
                     )}
                   </div>
