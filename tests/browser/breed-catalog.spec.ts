@@ -52,3 +52,49 @@ test('busca razas por alias y conserva la ficha al editar y retirar', async ({ p
   await page.getByRole('button', { name: 'Retirar Gato azul ruso' }).click();
   await expect(page.getByRole('button', { name: 'Recuperar Gato azul ruso' })).toBeVisible();
 });
+
+test('gestiona y retira variedades desde su raza', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
+  await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/public/business', (route) =>
+    route.fulfill({ json: { services: [], contact: null } }),
+  );
+  await page.route('**/api/management/services/page?*', (route) =>
+    route.fulfill({ json: { items: [], hasNext: false, totalItems: 0, totalPages: 0 } }),
+  );
+  await page.route('**/api/management/breeds/Perro?*', (route) =>
+    route.fulfill({
+      json: [{ id: 'caniche', name: 'Caniche', aliases: '', active: true }],
+    }),
+  );
+  const active = { toy: true };
+  await page.route('**/api/management/breeds/Perro/caniche/varieties', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'toy',
+          name: 'Toy',
+          aliases: 'Caniche Toy',
+          active: active.toy,
+          sourceUrl: 'https://www.fci.be/es/nomenclature/CANICHE-172.html',
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/management/breeds/Perro/caniche/varieties/toy/active?*', (route) => {
+    expect(route.request().method()).toBe('PUT');
+    expect(new URL(route.request().url()).searchParams.get('active')).toBe('false');
+    active.toy = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/gestion/servicios');
+  await page.getByRole('button', { name: 'Gestionar razas' }).click();
+  await page.getByRole('searchbox', { name: 'Buscar razas' }).fill('Caniche Toy');
+  await page.getByRole('button', { name: 'Variedades de Caniche' }).click();
+  await expect(page.getByRole('heading', { name: 'Variedades de Caniche' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Fuente oficial' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retirar Toy' }).click();
+  await expect(page.getByRole('button', { name: 'Recuperar Toy' })).toBeVisible();
+  await page.getByRole('button', { name: 'Volver a razas' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Buscar razas' })).toHaveValue('Caniche Toy');
+});

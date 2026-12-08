@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { SelectField } from '../../components/SelectField';
 import { Button, Field, Notice } from '../../components/ui';
 import { CatalogWorkspace } from './CatalogWorkspace';
+import { CatalogBreedVarieties } from './CatalogBreedVarieties';
 import { ManagementPagination, useManagementSearch } from './ManagementPagination';
 import { ManagementSearchField } from './ManagementSearchField';
 import { ownerRequest } from './OwnerAccess';
@@ -29,6 +30,7 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<Breed | 'new'>();
+  const [showVarieties, setShowVarieties] = useState<Breed>();
   const current = typeof editing === 'object' ? editing : undefined;
   const term = useManagementSearch(search);
   const path = `/api/management/breeds/${encodeURIComponent(species)}`;
@@ -76,6 +78,16 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     save.mutate(new FormData(event.currentTarget));
+  }
+
+  if (showVarieties) {
+    return (
+      <CatalogBreedVarieties
+        path={`${path}/${encodeURIComponent(showVarieties.id)}/varieties`}
+        breedName={showVarieties.name}
+        onClose={() => setShowVarieties(undefined)}
+      />
+    );
   }
 
   return (
@@ -178,6 +190,16 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
                     <span className="badge">{breed.active ? 'Activa' : 'Retirada'}</span>
                     {breed.sourceStatus !== 'category' && (
                       <>
+                        <Button
+                          type="button"
+                          size="small"
+                          variant="outline"
+                          aria-label={`Variedades de ${breed.name}`}
+                          disabled={busy}
+                          onClick={() => setShowVarieties(breed)}
+                        >
+                          Variedades
+                        </Button>
                         <Button
                           type="button"
                           size="small"
