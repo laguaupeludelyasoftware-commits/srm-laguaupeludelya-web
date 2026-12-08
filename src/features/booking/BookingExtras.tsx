@@ -133,34 +133,40 @@ export function BookingExtras({
             )}
           </div>
         )}
-        {data.availableExtras.length > 0 && (
-          <fieldset className="customer-booking-extras">
-            <legend>Extras opcionales</legend>
-            {data.availableExtras.map((extra) => (
-              <CustomerBookingOption
-                key={extra.id}
-                name={extra.name}
-                checked={selected.includes(extra.id)}
-                onChange={(checked) => toggleExtra(extra.id, checked)}
-              >
-                <span>+{euros(extra.price)}</span>
-                {extra.duration > 0 && <span>+{extra.duration} min</span>}
-              </CustomerBookingOption>
-            ))}
-          </fieldset>
-        )}
-        {!!data.knotMinutes && (
-          <div className="customer-booking-knots">
-            <CustomerBookingOption
-              name={`Avisar de que ${customerPet} tiene nudos`}
-              checked={hasKnots}
-              onChange={onKnotsChange}
-              isNotice
-            >
-              <span>+{data.knotMinutes} min</span>
-            </CustomerBookingOption>
-            {hasKnots && (
-              <p className="muted">Nazaret valorará en el local si corresponde un suplemento.</p>
+        {(data.availableExtras.length > 0 || !!data.knotMinutes) && (
+          <div className="customer-booking-options">
+            {data.availableExtras.length > 0 && (
+              <fieldset className="customer-booking-extras">
+                <legend>Extras opcionales</legend>
+                {data.availableExtras.map((extra) => (
+                  <CustomerBookingOption
+                    key={extra.id}
+                    name={extra.name}
+                    checked={selected.includes(extra.id)}
+                    onChange={(checked) => toggleExtra(extra.id, checked)}
+                  >
+                    <span>+{euros(extra.price)}</span>
+                    {extra.duration > 0 && <span>+{extra.duration} min</span>}
+                  </CustomerBookingOption>
+                ))}
+              </fieldset>
+            )}
+            {!!data.knotMinutes && (
+              <div className="customer-booking-knots">
+                <CustomerBookingOption
+                  name={`Avisar de que ${customerPet} tiene nudos`}
+                  checked={hasKnots}
+                  onChange={onKnotsChange}
+                  isNotice
+                >
+                  <span>+{data.knotMinutes} min</span>
+                </CustomerBookingOption>
+                {hasKnots && (
+                  <p className="muted">
+                    Nazaret valorará en el local si corresponde un suplemento.
+                  </p>
+                )}
+              </div>
             )}
           </div>
         )}

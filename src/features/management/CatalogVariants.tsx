@@ -5,7 +5,7 @@ import { Button, Field, Modal, Notice } from '../../components/ui';
 import { SelectField } from '../../components/SelectField';
 import type { Service } from '../../domain/models';
 import { CatalogWorkspace } from './CatalogWorkspace';
-import { ManagementSearchField } from './ManagementSearchField';
+import { ManagementSearchField, normalizeManagementSearch } from './ManagementSearchField';
 import { euros } from '../../domain/rules';
 import { coatOptions } from '../customer/PetForm';
 import { ownerRequest } from './ManualBooking';
@@ -24,10 +24,6 @@ type Rule = {
   active: boolean;
 };
 type Variant = { id: string; rule: Rule };
-
-function searchText(value: string) {
-  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
-}
 
 function weightLabel({ minWeight, maxWeight }: Rule) {
   const format = (weight: number) => weight.toLocaleString('es-ES');
@@ -58,9 +54,9 @@ export function CatalogVariants({
   const current = typeof editing === 'object' ? editing : undefined;
   const priority = Math.min(9999, (variants.data?.[0]?.rule.priority ?? 0) + 10);
   const initial = current?.rule;
-  const terms = searchText(search.trim()).split(/\s+/).filter(Boolean);
+  const terms = normalizeManagementSearch(search.trim()).split(/\s+/).filter(Boolean);
   const visible = variants.data?.filter(({ rule }) => {
-    const text = searchText(
+    const text = normalizeManagementSearch(
       [
         rule.name,
         rule.species,

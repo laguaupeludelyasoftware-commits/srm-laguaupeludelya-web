@@ -30,6 +30,12 @@ test('avisa de las solicitudes antes de eliminar un extra del catálogo', async 
   await page.goto('/gestion/servicios');
   await page.getByRole('button', { name: 'Gestionar extras' }).click();
   const remove = page.getByRole('button', { name: 'Eliminar Cepillado' });
+  const search = page.getByRole('searchbox', { name: 'Buscar extras' });
+  await search.fill('sin resultados');
+  await expect(page.getByText('No hay extras que coincidan con la búsqueda.')).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  await search.fill('CÉPI');
+  await expect(remove).toBeVisible();
   await remove.click();
   const dialog = page.getByRole('dialog', { name: 'Eliminar «Cepillado»' });
   await expect(dialog.getByText(/Milo.*10:00/)).toBeVisible();
@@ -87,6 +93,7 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
     maintenanceDays: 35,
     displayOrder: 20,
     featured: true,
+    requiresMatchingTariff: false,
   };
   let savedService = false;
   await page.route('**/api/management/services/bath', (route) => {

@@ -10,7 +10,10 @@ import { BookingExtras, bookingParams, useBookingQuote } from '../booking/Bookin
 import { ManagementPagination } from '../management/ManagementPagination';
 import { useClientPets } from './ClientPets';
 
-const bookingSteps = ['Mascota', 'Servicio', 'Fecha y hora'] as const;
+const bookingSteps = ['Mascota', 'Servicio', 'Tarifa y extras', 'Fecha y hora', 'Resumen'] as const;
+const pricingStep = 2;
+const timeStep = 3;
+const summaryStep = 4;
 const servicesPerPage = 4;
 const url = '/api/auth/client/appointments';
 const verifiedClientUpcomingLimit = 5;
@@ -170,7 +173,6 @@ export function OnlineBooking({
   const [weekStart, setWeekStart] = useState(today);
   const [step, setStep] = useState(0);
   const [servicePage, setServicePage] = useState<number>();
-  const [summaryOpen, setSummaryOpen] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const [start, setStart] = useState('');
   const [pending, setPending] = useState(false);
@@ -239,7 +241,7 @@ export function OnlineBooking({
   const availability = useQueries({
     queries: days.map((day) => ({
       queryKey: ['online-booking-slots', token, petId, serviceId, day, extraIds, hasKnots],
-      enabled: step === 2 && canCheckAvailability && day >= today,
+      enabled: step >= timeStep && canCheckAvailability && day >= today,
       gcTime: 0,
       retry: false,
       queryFn: async ({ signal }): Promise<string[]> => {
@@ -270,6 +272,7 @@ export function OnlineBooking({
     (!availability.some((day) => day.isSuccess || day.isFetching)
       ? availability.find((day) => day.isError)?.error
       : null);
+  const canConfirm = !!(currentQuote && availableStart && !pending);
 
   async function update(visitId?: string) {
     setPending(true);
@@ -314,7 +317,6 @@ export function OnlineBooking({
       setCancelId('');
       if (!visitId) {
         setStep(0);
-        setSummaryOpen(false);
         setParams(visitsParams, { replace: true });
       }
     } catch (failure) {
@@ -333,7 +335,7 @@ export function OnlineBooking({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step === 2 && !pending && currentQuote && availableStart) void update();
+    if (step === summaryStep && canConfirm) void update();
   }
 
   function goToStep(next: number) {
@@ -485,11 +487,7 @@ export function OnlineBooking({
                 </Notice>
               )}
               {pets.data && pets.data.length > 0 && (
-                <form
-                  className="booking-wizard-form"
-                  data-final-step={step === 2}
-                  onSubmit={submit}
-                >
+                <form className="booking-wizard-form" onSubmit={submit}>
                   <ol className="booking-wizard-progress" aria-label="Pasos de la reserva">
                     {bookingSteps.map((label, index) => (
                       <li key={label} aria-current={index === step ? 'step' : undefined}>
@@ -497,101 +495,12 @@ export function OnlineBooking({
                       </li>
                     ))}
                   </ol>
-                  <aside
-                    className={`booking-wizard-summary ${step === 2 || summaryOpen ? 'is-expanded' : ''}`}
-                    aria-labelledby="booking-wizard-summary-title"
+                  <section
+                    className={
+                      step === summaryStep ? 'booking-wizard-summary' : 'booking-wizard-step'
+                    }
+                    aria-labelledby="booking-step-heading"
                   >
-                    <div className="booking-wizard-summary-heading">
-                      <h2 id="booking-wizard-summary-title">Tu cita</h2>
-                      {step !== 2 && (
-                        <button
-                          className="booking-wizard-summary-toggle"
-                          type="button"
-                          aria-expanded={summaryOpen}
-                          aria-controls="booking-wizard-summary-details"
-                          onClick={() => setSummaryOpen(!summaryOpen)}
-                        >
-                          {summaryOpen ? 'Ocultar resumen' : 'Ver resumen'}
-                        </button>
-                      )}
-                    </div>
-                    {step !== 2 && (
-                      <p className="booking-wizard-summary-compact">
-                        {currentQuote
-                          ? bookingPrice(currentQuote.price, currentQuote.priceMax)
-                          : (pet?.name ?? 'Elige una mascota')}
-                      </p>
-                    )}
-                    <div
-                      id="booking-wizard-summary-details"
-                      className="booking-wizard-summary-details"
-                    >
-                      {!pet && <p>Aquí verás los detalles de tu cita a medida que avances.</p>}
-                      {pet && (
-                        <dl>
-                          <div>
-                            <dt>Mascota</dt>
-                            <dd>{pet.name}</dd>
-                            {step !== 0 && (
-                              <button type="button" disabled={pending} onClick={() => goToStep(0)}>
-                                Cambiar mascota
-                              </button>
-                            )}
-                          </div>
-                          {selected && (
-                            <div>
-                              <dt>Servicio</dt>
-                              <dd>{selected.name}</dd>
-                              {currentQuote?.variantName && <dd>{currentQuote.variantName}</dd>}
-                              {quote.data?.availableExtras
-                                .filter((extra) => extraIds.includes(extra.id))
-                                .map((extra) => (
-                                  <dd key={extra.id}>{extra.name}</dd>
-                                ))}
-                              {hasKnots && <dd>Con aviso de nudos</dd>}
-                              {step === 2 && (
-                                <button
-                                  type="button"
-                                  disabled={pending}
-                                  onClick={() => goToStep(1)}
-                                >
-                                  Cambiar servicio
-                                </button>
-                              )}
-                            </div>
-                          )}
-                          {currentQuote && (
-                            <div>
-                              <dt>Total orientativo</dt>
-                              <dd>
-                                {bookingPrice(currentQuote.price, currentQuote.priceMax)} ·{' '}
-                                {currentQuote.duration} min
-                              </dd>
-                            </div>
-                          )}
-                          {date && (
-                            <div>
-                              <dt>Fecha y hora</dt>
-                              <dd>
-                                {fullDay.format(localDate(date, '12:00'))}
-                                {availableStart && ` · ${start.slice(11, 16)}`}
-                              </dd>
-                              {step !== 2 && (
-                                <button
-                                  type="button"
-                                  disabled={!currentQuote}
-                                  onClick={() => goToStep(2)}
-                                >
-                                  Cambiar fecha y hora
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </dl>
-                      )}
-                    </div>
-                  </aside>
-                  <section className="booking-wizard-step" aria-labelledby="booking-step-heading">
                     <h2 id="booking-step-heading" ref={stepHeading} tabIndex={-1}>
                       {bookingSteps[step]}
                     </h2>
@@ -627,7 +536,7 @@ export function OnlineBooking({
                       <>
                         {business.isPending && <p role="status">Cargando servicios…</p>}
                         {!!services?.length && (
-                          <fieldset className="booking-options">
+                          <fieldset className="booking-options booking-service-options">
                             <legend>¿Qué servicio necesitas?</legend>
                             {pageServices?.map((service) => (
                               <label key={service.id} className="booking-option">
@@ -668,25 +577,32 @@ export function OnlineBooking({
                             <Link to="/#contacto">contacta con Nazaret</Link>.
                           </Notice>
                         )}
-                        {canQuote && pet && (
-                          <BookingExtras
-                            quote={quote}
-                            customerPet={pet.name}
-                            selected={extraIds}
-                            hasKnots={hasKnots}
-                            onKnotsChange={(checked) => {
-                              setHasKnots(checked);
-                              setStart('');
-                            }}
-                            onChange={(ids) => {
-                              setExtras(ids);
-                              setStart('');
-                            }}
-                          />
-                        )}
                       </>
                     )}
-                    {step === 2 && (
+                    {step === pricingStep && pet && selected && (
+                      <p className="muted">
+                        {selected.name} · {pet.name}
+                      </p>
+                    )}
+                    {(step === pricingStep || (step === 1 && (!quote.data || quote.isError))) &&
+                      canQuote &&
+                      pet && (
+                        <BookingExtras
+                          quote={quote}
+                          customerPet={pet.name}
+                          selected={extraIds}
+                          hasKnots={hasKnots}
+                          onKnotsChange={(checked) => {
+                            setHasKnots(checked);
+                            setStart('');
+                          }}
+                          onChange={(ids) => {
+                            setExtras(ids);
+                            setStart('');
+                          }}
+                        />
+                      )}
+                    {step === timeStep && (
                       <div className="online-calendar">
                         <p>
                           Mostramos los huecos libres de la agenda para este servicio. Hora de
@@ -803,6 +719,75 @@ export function OnlineBooking({
                         )}
                       </div>
                     )}
+                    {step === summaryStep && pet && selected && currentQuote && availableStart && (
+                      <dl>
+                        <div>
+                          <dt>Mascota</dt>
+                          <dd>{pet.name}</dd>
+                          <dd>
+                            <button type="button" disabled={pending} onClick={() => goToStep(0)}>
+                              Cambiar mascota
+                            </button>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Servicio</dt>
+                          <dd>{selected.name}</dd>
+                          <dd>
+                            <button type="button" disabled={pending} onClick={() => goToStep(1)}>
+                              Cambiar servicio
+                            </button>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Tarifa y extras</dt>
+                          {currentQuote.variantName && <dd>{currentQuote.variantName}</dd>}
+                          {currentQuote.availableExtras
+                            .filter((extra) => extraIds.includes(extra.id))
+                            .map((extra) => (
+                              <dd key={extra.id}>{extra.name}</dd>
+                            ))}
+                          {hasKnots && <dd>Con aviso de nudos</dd>}
+                          {!extraIds.length && !hasKnots && <dd>Sin extras</dd>}
+                          <dd>
+                            <button
+                              type="button"
+                              disabled={pending}
+                              onClick={() => goToStep(pricingStep)}
+                            >
+                              Revisar tarifa y extras
+                            </button>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Fecha y hora</dt>
+                          <dd>
+                            {fullDay.format(localDate(date, '12:00'))} · {start.slice(11, 16)}
+                          </dd>
+                        </div>
+                        <div className="booking-wizard-summary-total">
+                          <dt>Total orientativo</dt>
+                          <dd>
+                            <strong>
+                              {bookingPrice(currentQuote.price, currentQuote.priceMax)}
+                            </strong>{' '}
+                            · {currentQuote.duration} min
+                          </dd>
+                        </div>
+                      </dl>
+                    )}
+                    {step === summaryStep &&
+                      !canConfirm &&
+                      !pending &&
+                      (quote.isFetching || slots?.isFetching ? (
+                        <p role="status">Comprobando el precio y la disponibilidad…</p>
+                      ) : (
+                        <Notice error>
+                          {quote.error?.message ??
+                            availabilityError?.message ??
+                            'El hueco ya no está disponible. Vuelve a elegir una hora.'}
+                        </Notice>
+                      ))}
                   </section>
                   <div className="booking-wizard-actions">
                     {step > 0 && (
@@ -815,21 +800,19 @@ export function OnlineBooking({
                         Atrás
                       </Button>
                     )}
-                    {step < 2 ? (
+                    {step < summaryStep ? (
                       <Button
                         key="continue"
                         type="button"
-                        disabled={step === 0 ? !pet : !currentQuote}
+                        disabled={
+                          step === timeStep ? !canConfirm : step === 0 ? !pet : !currentQuote
+                        }
                         onClick={() => goToStep(step + 1)}
                       >
                         Continuar
                       </Button>
                     ) : (
-                      <Button
-                        key="confirm"
-                        type="submit"
-                        disabled={!currentQuote || !availableStart || pending}
-                      >
+                      <Button key="confirm" type="submit" disabled={!canConfirm}>
                         {requiresApproval ? 'Solicitar cita' : 'Confirmar cita'}
                       </Button>
                     )}

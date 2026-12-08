@@ -319,9 +319,10 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mis citas' })).toHaveCount(0);
   const progress = page.getByRole('list', { name: 'Pasos de la reserva' });
-  const summary = page.getByRole('complementary', { name: 'Tu cita' });
+  const summary = page.getByRole('region', { name: 'Resumen', exact: true });
   const next = page.getByRole('button', { name: 'Continuar' });
   await expect(progress.locator('[aria-current="step"]')).toContainText('Mascota');
+  await expect(summary).toHaveCount(0);
   await expect(next).toBeDisabled();
   await page.getByRole('radio', { name: /Milo/ }).check();
   await next.click();
@@ -337,33 +338,50 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await expect(next).toBeDisabled();
   await servicePages.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('radio', { name: 'Baño' }).check();
-  await expect(page.getByText('Tarifa aplicada', { exact: true })).toBeVisible();
-  const stepBox = (await page.getByRole('region', { name: 'Servicio' }).boundingBox())!;
-  const summaryBox = (await summary.boundingBox())!;
-  if (page.viewportSize()!.width > 720) {
-    expect(summaryBox.y).toBeCloseTo(stepBox.y, 0);
+  const tariff = page.getByText('Tarifa aplicada', { exact: true });
+  await expect(tariff).toHaveCount(0);
+  await expect(summary).toHaveCount(0);
+  await next.click();
+  await expect(progress.locator('[aria-current="step"]')).toContainText('Tarifa y extras');
+  await expect(servicePages).toHaveCount(0);
+  await expect(summary).toHaveCount(0);
+  await expect(tariff).toBeVisible();
+  const tariffBox = (await tariff.boundingBox())!;
+  const extrasBox = (await page.getByRole('group', { name: 'Extras opcionales' }).boundingBox())!;
+  if (page.viewportSize()!.width >= 760) {
+    expect(extrasBox.x).toBeGreaterThan(tariffBox.x + tariffBox.width);
   } else {
-    expect(summaryBox.x).toBeCloseTo(stepBox.x, 0);
-    expect(summaryBox.width).toBeCloseTo(stepBox.width, 0);
+    expect(extrasBox.y).toBeGreaterThan(tariffBox.y + tariffBox.height);
   }
-  const expandSummary = page.getByRole('button', { name: 'Ver resumen' });
-  if (await expandSummary.isVisible()) await expandSummary.click();
-  await expect(summary.locator('dd').filter({ hasText: /^Milo$/ })).toBeVisible();
-  await expect(summary.getByText('Baño', { exact: true })).toBeVisible();
   await next.click();
   await expect(progress.locator('[aria-current="step"]')).toContainText('Fecha y hora');
   await expect(page.getByRole('button', { name: /lunes, 11 de enero.*sin huecos/ })).toBeDisabled();
+  await expect(summary).toHaveCount(0);
   await page.getByRole('button', { name: /martes, 12 de enero/ }).click();
   await expect(page.getByRole('radio')).toHaveCount(1);
+  await expect(summary).toHaveCount(0);
+  await expect(next).toBeDisabled();
   await page.getByRole('radio', { name: '10:00' }).check();
+  await expect(summary).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Confirmar cita' })).toHaveCount(0);
+  await next.click();
+  await expect(progress.locator('[aria-current="step"]')).toContainText('Resumen');
+  await expect(page.getByRole('heading', { name: 'Resumen', exact: true })).toBeFocused();
+  await expect(summary.getByText('Milo', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Baño', { exact: true })).toBeVisible();
   await expect(summary.getByText(/martes, 12 de enero.*10:00/)).toBeVisible();
+  await page.getByRole('button', { name: 'Atrás', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '10:00' })).toBeChecked();
+  await next.click();
   await summary.getByRole('button', { name: 'Cambiar servicio' }).click();
   await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
   await next.click();
+  await next.click();
   await expect(page.getByRole('radio', { name: '10:00' })).toBeChecked();
-  await summary.getByRole('button', { name: 'Cambiar servicio' }).click();
+  await next.click();
+  await summary.getByRole('button', { name: 'Revisar tarifa y extras' }).click();
   const extra = page.getByRole('checkbox', { name: /Cepillado/ });
-  const pricing = page.getByRole('region', { name: 'Servicio' }).getByRole('status');
+  const pricing = page.getByRole('region', { name: 'Tarifa y extras' }).getByRole('status');
   await extra.check();
   await expect(pricing).toContainText(/30.*37/);
   await expect(pricing).toContainText('55 min');
@@ -373,11 +391,13 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await expect(pricing).toContainText('45 min');
   await extra.check();
   await next.click();
+  await expect(summary).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: '10:00' })).not.toBeChecked();
+  await expect(next).toBeDisabled();
+  await page.getByRole('radio', { name: '10:00' }).check();
+  await next.click();
   await expect(summary.getByText('Cepillado')).toBeVisible();
   await expect(summary.getByText(/30.*37.*55 min/)).toBeVisible();
-  await expect(page.getByRole('radio', { name: '10:00' })).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();
-  await page.getByRole('radio', { name: '10:00' }).check();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width,
   );

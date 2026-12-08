@@ -3,6 +3,7 @@ import { Clock3, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button, EmptyState, Field, Modal, Notice } from '../../components/ui';
 import { CatalogWorkspace } from './CatalogWorkspace';
+import { ManagementSearchField, normalizeManagementSearch } from './ManagementSearchField';
 import { euros } from '../../domain/rules';
 import type { Extra } from '../booking/BookingExtras';
 import { ownerRequest } from './OwnerAccess';
@@ -26,8 +27,13 @@ export function CatalogExtras({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<ManagedExtra | 'new'>();
   const [removing, setRemoving] = useState<ManagedExtra>();
+  const [search, setSearch] = useState('');
   const current = typeof editing === 'object' ? editing : undefined;
   const extras = useCatalogExtras();
+  const searchTerm = normalizeManagementSearch(search.trim());
+  const visibleExtras = extras.data?.filter((extra) =>
+    normalizeManagementSearch(extra.name).includes(searchTerm),
+  );
   const archivePath = removing ? `${path}/${encodeURIComponent(removing.id)}` : '';
   const impact = useQuery({
     queryKey: ['owner-extra-archive-impact', removing?.id],
@@ -103,6 +109,12 @@ export function CatalogExtras({ onClose }: { onClose: () => void }) {
       {!editing && (
         <div className="catalog-extras-list">
           <div className="catalog-extra-actions">
+            <ManagementSearchField
+              label="Buscar extras"
+              placeholder="Buscar por nombre"
+              value={search}
+              onChange={setSearch}
+            />
             <Button
               type="button"
               onClick={() => {
@@ -122,9 +134,12 @@ export function CatalogExtras({ onClose }: { onClose: () => void }) {
               Crea un extra para añadirlo a uno o más servicios.
             </EmptyState>
           )}
-          {!!extras.data?.length && (
+          {!!extras.data?.length && visibleExtras?.length === 0 && (
+            <p role="status">No hay extras que coincidan con la búsqueda.</p>
+          )}
+          {!!visibleExtras?.length && (
             <ul className="catalog-extras-grid" aria-label="Extras del catálogo">
-              {extras.data.map((extra) => {
+              {visibleExtras.map((extra) => {
                 const manual = extra.availableManual ?? true;
                 const online = extra.availableOnline ?? false;
                 return (

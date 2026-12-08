@@ -9,6 +9,10 @@ type Props = {
   inputRef?: Ref<HTMLInputElement>;
 };
 
+export function normalizeManagementSearch(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+}
+
 /** Presenta un buscador de listado con el estilo del panel de gestión. */
 export function ManagementSearchField({ label, placeholder, value, onChange, inputRef }: Props) {
   return (

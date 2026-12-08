@@ -134,7 +134,10 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('radio', { name: /Baño/ })).toBeChecked();
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('button', { name: 'Confirmar cita' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Tarifa y extras' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'Fecha y hora' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
 });
 
 test('protege el acceso directo al asistente de demostración', async ({ page }) => {
