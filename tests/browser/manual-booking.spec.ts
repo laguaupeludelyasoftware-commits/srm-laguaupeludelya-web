@@ -279,18 +279,21 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
     route.fulfill({
       json: {
         hasNext: false,
-        items: [
-          {
-            id: 'bath',
-            name: 'Baño',
-            description: '',
-            price: 25,
-            duration: 45,
-            requiresMatchingTariff,
-            species: ['Perro'],
-            active: true,
-          },
-        ],
+        items:
+          new URL(route.request().url()).searchParams.get('q') === 'sin resultados'
+            ? []
+            : [
+                {
+                  id: 'bath',
+                  name: 'Baño',
+                  description: '',
+                  price: 25,
+                  duration: 45,
+                  requiresMatchingTariff,
+                  species: ['Perro'],
+                  active: true,
+                },
+              ],
       },
     }),
   );
@@ -317,6 +320,10 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
     return route.fulfill({ json: saved ? [{ id: 'variant', rule: saved }] : [] });
   });
   await page.goto('/gestion/servicios');
+  const serviceSearch = page.getByRole('searchbox', { name: 'Buscar servicios' });
+  await serviceSearch.fill('sin resultados');
+  await expect(page.getByText('No hay servicios que coincidan con la búsqueda.')).toBeVisible();
+  await serviceSearch.clear();
   await page.getByRole('button', { name: 'Editar servicio' }).click();
   await page.getByLabel('Usar solo tarifas por peso, manto o raza').check();
   await expect(page.getByLabel('Precio base (€)')).toHaveCount(0);

@@ -22,7 +22,12 @@ import { ownerToken } from './OwnerAccess';
 import { CatalogExtras, useCatalogExtras } from './CatalogExtras';
 import { CatalogVariants } from './CatalogVariants';
 import { CatalogWorkspace } from './CatalogWorkspace';
-import { ManagementPagination, type ManagementPage } from './ManagementPagination';
+import {
+  ManagementPagination,
+  useManagementSearch,
+  type ManagementPage,
+} from './ManagementPagination';
+import { ManagementSearchField } from './ManagementSearchField';
 
 const catalogUrl = '/api/management/services';
 const catalogKey = ['owner-catalog'];
@@ -43,11 +48,14 @@ type ManagedService = Service & {
 export function CatalogPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
+  const [search, setSearch] = useState('');
+  const term = useManagementSearch(search);
   const [editing, setEditing] = useState<ManagedService | 'new' | null>(null);
   const catalog = useQuery({
-    queryKey: [...catalogKey, page],
+    queryKey: [...catalogKey, page, term],
     queryFn: async ({ signal }): Promise<ManagementPage<ManagedService>> => {
-      const response = await fetch(`${catalogUrl}/page?page=${page}`, {
+      const params = new URLSearchParams({ page: String(page), q: term });
+      const response = await fetch(`${catalogUrl}/page?${params}`, {
         headers: { Authorization: `Bearer ${ownerToken()}` },
         signal,
       });
@@ -597,6 +605,17 @@ export function CatalogPage() {
           Gestionar extras
         </Button>
       </div>
+      <div className="list-toolbar">
+        <ManagementSearchField
+          label="Buscar servicios"
+          placeholder="Buscar por nombre o descripción"
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(0);
+          }}
+        />
+      </div>
       {message && <Notice>{message}</Notice>}
       {catalog.isPending && <p role="status">Cargando servicios…</p>}
       {catalog.isError && <Notice error>No se pudo consultar el catálogo.</Notice>}
@@ -612,9 +631,11 @@ export function CatalogPage() {
       )}
       {catalog.data?.items.length === 0 && (
         <p>
-          {page === 0
-            ? 'Aún no hay servicios. Añade el primero para preparar el catálogo.'
-            : 'No hay servicios en esta página.'}
+          {term
+            ? 'No hay servicios que coincidan con la búsqueda.'
+            : page === 0
+              ? 'Aún no hay servicios. Añade el primero para preparar el catálogo.'
+              : 'No hay servicios en esta página.'}
         </p>
       )}
       <div className="catalog-grid service-catalog-grid">

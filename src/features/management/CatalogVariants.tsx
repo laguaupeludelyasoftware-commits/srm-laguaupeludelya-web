@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button, Field, Modal, Notice } from '../../components/ui';
 import { SelectField } from '../../components/SelectField';
 import type { Service } from '../../domain/models';
 import { CatalogWorkspace } from './CatalogWorkspace';
+import { ManagementSearchField } from './ManagementSearchField';
 import { euros } from '../../domain/rules';
 import { coatOptions } from '../customer/PetForm';
 import { ownerRequest } from './ManualBooking';
@@ -128,20 +129,13 @@ export function CatalogVariants({
       {!editing ? (
         <div className="catalog-tariffs">
           <div className="catalog-tariffs-toolbar">
-            <label className="catalog-tariffs-search" htmlFor="variant-search">
-              <span>Buscar tarifas</span>
-              <div>
-                <Search size={18} aria-hidden="true" />
-                <input
-                  id="variant-search"
-                  ref={searchInput}
-                  type="search"
-                  placeholder="Nombre, raza, manto o peso"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </div>
-            </label>
+            <ManagementSearchField
+              label="Buscar tarifas"
+              placeholder="Buscar por nombre, raza, manto o peso"
+              value={search}
+              onChange={setSearch}
+              inputRef={searchInput}
+            />
             <Button
               type="button"
               onClick={() => {
