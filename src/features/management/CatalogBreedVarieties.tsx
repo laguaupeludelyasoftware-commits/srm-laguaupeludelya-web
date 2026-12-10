@@ -9,7 +9,6 @@ type Variety = {
   name: string;
   aliases: string;
   active: boolean;
-  sourceUrl: string | null;
 };
 
 export function CatalogBreedVarieties({
@@ -124,16 +123,6 @@ export function CatalogBreedVarieties({
                   <div>
                     <strong>{variety.name}</strong>
                     {variety.aliases && <p className="muted">{variety.aliases}</p>}
-                    {variety.sourceUrl && (
-                      <a
-                        className="inline-link"
-                        href={variety.sourceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Fuente oficial
-                      </a>
-                    )}
                   </div>
                   <div className="catalog-extra-card-actions">
                     <span className="badge">{variety.active ? 'Activa' : 'Retirada'}</span>

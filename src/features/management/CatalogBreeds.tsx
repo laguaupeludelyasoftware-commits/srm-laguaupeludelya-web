@@ -15,8 +15,6 @@ type Breed = {
   aliases: string;
   documentedAliases?: string[];
   active: boolean;
-  sourceUrl: string | null;
-  sourceCode: string | null;
   sourceStatus: string | null;
 };
 
@@ -174,16 +172,6 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
                     {breed.aliases && <p className="muted">{breed.aliases}</p>}
                     {!!breed.documentedAliases?.length && (
                       <p className="muted">{breed.documentedAliases.join(', ')}</p>
-                    )}
-                    {breed.sourceUrl && (
-                      <a
-                        className="inline-link"
-                        href={breed.sourceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Fuente oficial{breed.sourceCode ? ` · ${breed.sourceCode}` : ''}
-                      </a>
                     )}
                   </div>
                   <div className="catalog-extra-card-actions">

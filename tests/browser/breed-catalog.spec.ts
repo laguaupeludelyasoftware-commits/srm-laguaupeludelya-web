@@ -43,7 +43,8 @@ test('busca razas por alias y conserva la ficha al editar y retirar', async ({ p
   await page.getByRole('combobox', { name: 'Especie' }).click();
   await page.getByRole('option', { name: 'Gato', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Buscar razas' }).fill('Russian Blue');
-  await expect(page.getByRole('link', { name: /Fuente oficial.*RUS/ })).toBeVisible();
+  await expect(page.getByText('Russian Blue', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Fuente oficial/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Editar Azul ruso' }).click();
   await expect(page.getByText('Nombres documentados: Russian Blue')).toBeVisible();
   await page.getByLabel('Nombre de la raza').fill('Gato azul ruso');
@@ -92,7 +93,7 @@ test('gestiona y retira variedades desde su raza', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Buscar razas' }).fill('Caniche Toy');
   await page.getByRole('button', { name: 'Variedades de Caniche' }).click();
   await expect(page.getByRole('heading', { name: 'Variedades de Caniche' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Fuente oficial' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Fuente oficial' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retirar Toy' }).click();
   await expect(page.getByRole('button', { name: 'Recuperar Toy' })).toBeVisible();
   await page.getByRole('button', { name: 'Volver a razas' }).click();
