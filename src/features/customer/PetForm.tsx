@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button, Field, Notice } from '../../components/ui';
 import { SelectField } from '../../components/SelectField';
 import { useDemo } from '../../data/demo-store';
@@ -66,12 +67,30 @@ export function PetFields({
   pet,
   styledSelect = false,
   requireAge = false,
+  useBreedCatalog = false,
 }: {
   species: Species[];
   pet?: PetDetails;
   styledSelect?: boolean;
   requireAge?: boolean;
+  useBreedCatalog?: boolean;
 }) {
+  const [selectedSpecies, setSelectedSpecies] = useState(pet?.species ?? species[0]);
+  const breeds = useQuery({
+    queryKey: ['public-breeds', selectedSpecies],
+    enabled: useBreedCatalog && Boolean(selectedSpecies),
+    queryFn: async ({ signal }): Promise<string[]> => {
+      const response = await fetch(`/api/public/breeds/${encodeURIComponent(selectedSpecies)}`, {
+        signal,
+      });
+      if (!response.ok) throw new Error('No se pudo cargar el catálogo de razas.');
+      return response.json();
+    },
+  });
+  const breedOptions = useBreedCatalog
+    ? Array.from(new Set([...(breeds.data ?? []), 'Mestizo']))
+    : [];
+
   function petSelect(name: 'species' | 'coat', choices: readonly string[], defaultValue?: string) {
     const id = `pet-${name}`;
     return styledSelect ? (
@@ -79,10 +98,22 @@ export function PetFields({
         id={id}
         name={name}
         defaultValue={defaultValue ?? choices[0]}
+        onValueChange={
+          name === 'species' ? (value) => setSelectedSpecies(value as Species) : undefined
+        }
         options={choices.map((choice) => ({ value: choice, label: choice }))}
       />
     ) : (
-      <select id={id} name={name} defaultValue={defaultValue}>
+      <select
+        id={id}
+        name={name}
+        defaultValue={defaultValue}
+        onChange={
+          name === 'species'
+            ? (event) => setSelectedSpecies(event.target.value as Species)
+            : undefined
+        }
+      >
         {choices.map((choice) => (
           <option key={choice}>{choice}</option>
         ))}
@@ -130,12 +161,23 @@ export function PetFields({
         <Field label="Raza" htmlFor="pet-breed" hint="Si es mestizo, indica Mestizo.">
           <input
             id="pet-breed"
+            key={useBreedCatalog ? selectedSpecies : undefined}
             name="breed"
+            list={useBreedCatalog ? 'pet-breed-options' : undefined}
             required
             pattern={String.raw`.*\S.*`}
             maxLength={80}
-            defaultValue={pet?.breed}
+            defaultValue={
+              !useBreedCatalog || pet?.species === selectedSpecies ? pet?.breed : undefined
+            }
           />
+          {useBreedCatalog && (
+            <datalist id="pet-breed-options">
+              {breedOptions.map((breed) => (
+                <option key={breed} value={breed} />
+              ))}
+            </datalist>
+          )}
         </Field>
         <Field label="Pelaje" htmlFor="pet-coat">
           {petSelect('coat', coatOptions, pet?.coat ?? 'No lo sé')}

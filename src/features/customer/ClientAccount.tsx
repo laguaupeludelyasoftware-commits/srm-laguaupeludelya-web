@@ -315,7 +315,7 @@ export function ClientAccess({
               </Field>
             )}
             {register && registrationStep === 2 && (
-              <PetFields species={['Perro', 'Gato']} pet={pet} requireAge />
+              <PetFields species={['Perro', 'Gato']} pet={pet} requireAge useBreedCatalog />
             )}
             {error && <Notice error>{error}</Notice>}
             <Button type="submit" className="client-access-submit" disabled={pending}>
