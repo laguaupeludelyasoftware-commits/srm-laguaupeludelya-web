@@ -103,6 +103,7 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await page.getByRole('button', { name: 'Editar contacto' }).click();
   await page.getByLabel('Teléfono').fill('600555444');
   await page.getByLabel('Número de WhatsApp').fill('600555445');
+  await page.getByLabel('Usuario de Instagram').fill('pelu.lya');
   await page.getByLabel('Ubicación en el mapa').fill('Entrada por la plaza');
   await page.getByRole('button', { name: 'Publicar contacto' }).click();
   await expect(page.getByText('Contacto publicado en la web.')).toBeVisible();
@@ -118,6 +119,10 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await expect(page.getByRole('link', { name: 'Llamar al local' })).toHaveAttribute(
     'href',
     'tel:+34600555444',
+  );
+  await expect(page.getByRole('link', { name: 'Ver Instagram' })).toHaveAttribute(
+    'href',
+    'https://www.instagram.com/pelu.lya/',
   );
   await expect(page.getByRole('link', { name: 'Preguntar por WhatsApp' })).toHaveAttribute(
     'href',

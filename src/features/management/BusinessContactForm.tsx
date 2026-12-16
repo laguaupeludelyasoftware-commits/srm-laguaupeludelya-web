@@ -1,7 +1,7 @@
 import { SettingsSection } from './SettingsSection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { Globe, MapPin, MessageCircle, Pencil, Phone } from 'lucide-react';
+import { Globe, Instagram, MapPin, MessageCircle, Pencil, Phone } from 'lucide-react';
 import { Button, Field, Modal, Notice } from '../../components/ui';
 import { usePublicBusiness } from '../../data/public-business';
 import { ownerToken } from './OwnerAccess';
@@ -31,6 +31,7 @@ export function BusinessContactForm() {
           phone: String(data.get('phone')).trim(),
           address: String(data.get('address')).trim(),
           whatsappPhone: String(data.get('whatsappPhone')).trim(),
+          instagram: String(data.get('instagram')).trim(),
           mapLocation: String(data.get('mapLocation')).trim(),
         }),
       });
@@ -72,6 +73,12 @@ export function BusinessContactForm() {
                   <MessageCircle aria-hidden="true" size={20} /> Preguntar por WhatsApp
                 </dt>
                 <dd>{contact.whatsappPhone ?? contact.phone}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Instagram aria-hidden="true" size={20} /> Instagram
+                </dt>
+                <dd>{contact.instagram ? '@' + contact.instagram : 'Oculto'}</dd>
               </div>
               <div>
                 <dt>
@@ -136,6 +143,19 @@ export function BusinessContactForm() {
                 maxLength={16}
                 required
               />
+            </Field>
+            <Field label="Usuario de Instagram (opcional)" htmlFor="business-instagram">
+              <input
+                id="business-instagram"
+                name="instagram"
+                defaultValue={contact?.instagram ?? ''}
+                placeholder="@usuario"
+                maxLength={31}
+                pattern="@?(?![.])(?!.*[.][.])[a-zA-Z0-9._]{1,30}(?&lt;![.])"
+                title="Escribe el usuario con o sin @, sin pegar el enlace."
+                aria-describedby="instagram-help"
+              />
+              <small id="instagram-help">Deja el campo en blanco para ocultar el botón.</small>
             </Field>
             <Field label="Dirección" htmlFor="business-address">
               <input

@@ -1264,7 +1264,6 @@ legend {
   color: var(--muted);
 }
 .hours-contact-slot {
-  height: 120px;
   margin-top: 0.9rem;
 }
 .hours-contact-corner,
@@ -1275,7 +1274,7 @@ legend {
   width: 56px;
 }
 .hours-contact-corner {
-  height: 120px;
+  height: inherit;
   visibility: hidden;
 }
 .hours-contact-actions {
@@ -1306,6 +1305,13 @@ legend {
 }
 .hours-call:hover {
   background: #e9ede3;
+}
+.hours-instagram {
+  background: #a42665;
+  color: white;
+}
+.hours-instagram:hover {
+  background: #831e51;
 }
 .hours-whatsapp {
   background: #14684e;

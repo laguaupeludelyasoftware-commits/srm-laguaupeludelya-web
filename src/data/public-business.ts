@@ -34,7 +34,13 @@ export function bookingModeFor(service: PublicService, species: Species): Bookin
 }
 
 interface PublicBusiness {
-  contact: { phone: string; address: string; whatsappPhone?: string; mapLocation?: string } | null;
+  contact: {
+    phone: string;
+    address: string;
+    whatsappPhone?: string;
+    mapLocation?: string;
+    instagram?: string | null;
+  } | null;
   services: PublicService[];
   hours?: BusinessInterval[];
   landingCopy?: Partial<LandingCopy>;

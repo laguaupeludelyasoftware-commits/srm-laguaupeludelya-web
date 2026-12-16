@@ -313,7 +313,13 @@ export function LandingPage({
                   })}
                 </dl>
               ))}
-            {(phone || whatsapp) && <LandingContactActions phone={phone} whatsapp={whatsapp} />}
+            {(phone || whatsapp || contact?.instagram) && (
+              <LandingContactActions
+                phone={phone}
+                whatsapp={whatsapp}
+                instagram={contact?.instagram}
+              />
+            )}
           </div>
           {mapQuery && (
             <section className="contact-map" aria-labelledby="contact-map-title">
