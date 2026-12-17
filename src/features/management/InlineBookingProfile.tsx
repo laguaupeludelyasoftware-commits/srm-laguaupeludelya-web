@@ -77,7 +77,7 @@ export function InlineBookingProfile({
         failure instanceof Error && 'status' in failure && failure.status === 409
           ? clientId
             ? 'Se ha alcanzado el límite de mascotas de esta cuenta.'
-            : 'Ya hay una ficha con ese correo. Selecciona la ficha existente.'
+            : 'Ya hay una ficha con ese correo o DNI/NIE. Selecciona la ficha existente.'
           : 'No se pudo guardar la ficha. Revisa los datos del cliente y la mascota.',
       );
     } finally {

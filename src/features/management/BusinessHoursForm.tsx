@@ -64,6 +64,12 @@ function ScheduleEditor({ hours }: { hours: BusinessInterval[] }) {
             .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start)),
         ),
       });
+      if (response.status === 409) {
+        setError(
+          'Hay citas o solicitudes fuera del nuevo horario. Revisa la agenda o conserva el turno con una excepción de fecha.',
+        );
+        return;
+      }
       if (response.status === 400) {
         setError(
           'Revisa que cada cierre sea posterior a su apertura y que los tramos del día no se solapen.',
@@ -78,6 +84,7 @@ function ScheduleEditor({ hours }: { hours: BusinessInterval[] }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['public-business'] }),
         queryClient.invalidateQueries({ queryKey: ['owner-schedule-exceptions'] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-agenda'] }),
         queryClient.invalidateQueries({ queryKey: ['owner-availability'] }),
         queryClient.invalidateQueries({ queryKey: ['online-booking-slots'] }),
         queryClient.invalidateQueries({ queryKey: ['reschedule-slots'] }),

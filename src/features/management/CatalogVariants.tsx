@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { BreedField } from '../customer/BreedField';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button, Field, Modal, Notice } from '../../components/ui';
@@ -7,13 +8,16 @@ import type { Service } from '../../domain/models';
 import { CatalogWorkspace } from './CatalogWorkspace';
 import { ManagementSearchField, normalizeManagementSearch } from './ManagementSearchField';
 import { euros } from '../../domain/rules';
-import { coatOptions } from '../customer/PetForm';
+import { defaults, usePetOptions } from '../customer/petOptions';
+import { WeightInput } from '../customer/WeightInput';
 import { ownerRequest } from './ManualBooking';
 
 type Rule = {
   name: string;
   species: string | null;
   breed: string | null;
+  breedId?: string | null;
+  varietyId?: string | null;
   coat: string | null;
   minWeight: number | null;
   maxWeight: number | null;
@@ -23,7 +27,64 @@ type Rule = {
   duration: number;
   active: boolean;
 };
-type Variant = { id: string; rule: Rule };
+type Simulated = {
+  price: number;
+  priceMax?: number;
+  duration: number;
+  variantName?: string;
+  requiresApproval: boolean;
+  maintenanceUntil?: string;
+  knotMinutes: number;
+};
+type Simulation = {
+  published: Simulated | null;
+  proposed: Simulated | null;
+  matches: string[];
+  extras: { id: string; name: string; price: number; duration: number }[];
+  restriction?: string;
+  authorized: boolean;
+  maintenanceExceptionRequired: boolean;
+};
+function describe(q: Simulated | null) {
+  return q
+    ? (q.variantName ?? 'Tarifa base') +
+        ' · ' +
+        euros(q.price) +
+        (q.priceMax != null ? ' – ' + euros(q.priceMax) : '') +
+        ' · ' +
+        q.duration +
+        ' min'
+    : 'Sin tarifa compatible';
+}
+type Variant = { id: string; rule: Rule; varietyName?: string };
+
+function compareQuotes({ published, proposed }: Simulation, minutes: number | null) {
+  if (!proposed)
+    return published
+      ? 'El borrador deja este caso sin cobertura.'
+      : 'Sin cobertura en ambos casos.';
+  if (!published) return 'El borrador cubre un caso que antes no tenía tarifa.';
+  const changes: string[] = [];
+  const amount = (delta: number) => (delta > 0 ? '+' : '−') + euros(Math.abs(delta));
+  const lower = Math.round((proposed.price - published.price) * 100) / 100;
+  const upper =
+    Math.round(
+      ((proposed.priceMax ?? proposed.price) - (published.priceMax ?? published.price)) * 100,
+    ) / 100;
+  if (lower !== upper)
+    changes.push(
+      `mínimo ${lower ? amount(lower) : 'sin cambios'}, máximo ${upper ? amount(upper) : 'sin cambios'}`,
+    );
+  else if (lower) changes.push(amount(lower));
+  const duration = proposed.duration - published.duration;
+  if (duration) changes.push(`${duration > 0 ? '+' : ''}${duration} min`);
+  if (minutes && published.duration <= minutes !== proposed.duration <= minutes) {
+    changes.push(
+      proposed.duration <= minutes ? 'ahora cabe en el hueco' : 'deja de caber en el hueco',
+    );
+  }
+  return changes.length ? 'Cambio: ' + changes.join(' · ') : 'Mismo importe y duración.';
+}
 
 function weightLabel({ minWeight, maxWeight }: Rule) {
   const format = (weight: number) => weight.toLocaleString('es-ES');
@@ -36,10 +97,32 @@ export function CatalogVariants({
   service,
   onClose,
 }: {
-  service: Service & { requiresMatchingTariff?: boolean; maintenanceBaseId?: string | null };
+  service: Service & {
+    requiresMatchingTariff?: boolean;
+    maintenanceBaseId?: string | null;
+    knotMinutes?: number;
+    allowDirectAuthorization?: boolean;
+  };
   onClose: () => void;
 }) {
   const path = `/api/management/services/${encodeURIComponent(service.id)}/variants`;
+  const cache = useQueryClient();
+  const [count, setCount] = useState(1);
+  const [online, setOnline] = useState(false);
+  const [sampleSpecies, setSampleSpecies] = useState(service.species[0]);
+  const [sampleExtras, setSampleExtras] = useState<Simulation['extras']>([]);
+  const [withKnots, setWithKnots] = useState(false);
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const simulate = useMutation({
+    mutationFn: async (body: unknown): Promise<Simulation> =>
+      (
+        await ownerRequest(path + '/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      ).json(),
+  });
   const [editing, setEditing] = useState<Variant | 'new'>();
   const [removing, setRemoving] = useState<Variant>();
   const [search, setSearch] = useState('');
@@ -54,13 +137,28 @@ export function CatalogVariants({
   const current = typeof editing === 'object' ? editing : undefined;
   const priority = Math.min(9999, (variants.data?.[0]?.rule.priority ?? 0) + 10);
   const initial = current?.rule;
+  const [species, setSpecies] = useState('any');
+  const dog = usePetOptions(service.species.includes('Perro') ? 'Perro' : '').data ?? defaults;
+  const cat = usePetOptions(service.species.includes('Gato') ? 'Gato' : '').data ?? defaults;
+  const sampleOptions = sampleSpecies === 'Gato' ? cat : dog;
+  const actual = species === 'any' && service.species.length === 1 ? service.species[0] : species;
+  const limits = actual === 'Gato' ? cat : actual === 'Perro' ? dog : defaults;
+  const availableCoats =
+    actual === 'any' ? dog.coats.filter((c) => cat.coats.includes(c)) : limits.coats;
+  const coatOptions =
+    initial?.coat &&
+    species === (initial.species ?? 'any') &&
+    !availableCoats.includes(initial.coat)
+      ? [initial.coat, ...availableCoats]
+      : availableCoats;
   const terms = normalizeManagementSearch(search.trim()).split(/\s+/).filter(Boolean);
-  const visible = variants.data?.filter(({ rule }) => {
+  const visible = variants.data?.filter(({ rule, varietyName }) => {
     const text = normalizeManagementSearch(
       [
         rule.name,
         rule.species,
         rule.breed,
+        varietyName,
         rule.coat,
         weightLabel(rule),
         rule.active ? 'Publicada' : 'Desactivada',
@@ -74,12 +172,23 @@ export function CatalogVariants({
     },
     onSuccess: async (_, variant) => {
       await variants.refetch();
+      await cache.invalidateQueries({
+        predicate: (q) => /booking-quote|availability|booking-slots/.test(String(q.queryKey[0])),
+      });
       setRemoving(undefined);
       setDeletedName(variant.rule.name);
     },
   });
   const save = useMutation({
-    mutationFn: async (rule: Rule) => {
+    mutationFn: async (rule: Rule | Rule[]) => {
+      if (Array.isArray(rule)) {
+        await ownerRequest(path + '/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(rule),
+        });
+        return;
+      }
       await ownerRequest(current ? `${path}/${encodeURIComponent(current.id)}` : path, {
         method: current ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -88,9 +197,20 @@ export function CatalogVariants({
     },
     onSuccess: async () => {
       await variants.refetch();
+      await cache.invalidateQueries({
+        predicate: (q) => /booking-quote|availability|booking-slots/.test(String(q.queryKey[0])),
+      });
       setEditing(undefined);
     },
   });
+
+  function resetSample() {
+    simulate.reset();
+    setSampleExtras([]);
+    setSampleSpecies(service.species[0]);
+    setOnline(false);
+    setCount(1);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,7 +218,7 @@ export function CatalogVariants({
     const optionalText = (name: string) => String(data.get(name) ?? '').trim() || null;
     const optionalNumber = (name: string) =>
       optionalText(name) === null ? null : Number(data.get(name));
-    save.mutate({
+    const rule: Rule = {
       name: String(data.get('name')).trim(),
       species: data.get('species') === 'any' ? null : optionalText('species'),
       breed: optionalText('breed'),
@@ -110,7 +230,47 @@ export function CatalogVariants({
       priceMax: optionalNumber('priceMax'),
       duration: service.maintenanceBaseId ? (initial?.duration ?? 1) : Number(data.get('duration')),
       active: data.has('active'),
-    });
+    };
+    const ids = data.getAll('breedId');
+    const varieties = data.getAll('varietyId');
+    const breeds = data
+      .getAll('breed')
+      .map((value, index) => ({
+        breed: String(value).trim(),
+        breedId: String(ids[index] ?? '') || null,
+        varietyId: String(varieties[index] ?? '') || null,
+      }))
+      .filter((entry) => entry.breed);
+    const rules = breeds.length
+      ? breeds.map((entry, i) => ({ ...rule, ...entry, priority: rule.priority + i }))
+      : [rule];
+    if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'simulate') {
+      const sampleBreed = optionalText('sampleBreed');
+      const drafts = rules.map((r) => ({ ...r, active: true }));
+      setWithKnots(data.has('sampleKnots'));
+      setMinutes(optionalNumber('sampleMinutes'));
+      simulate.mutate(
+        {
+          editingId: current?.id,
+          ...(drafts.length > 1 ? { drafts } : { draft: drafts[0] }),
+          online,
+          lastVisit: optionalText('lastVisit'),
+          visitDate: optionalText('visitDate'),
+          species: optionalText('sampleSpecies'),
+          breed: sampleBreed ?? breeds[0]?.breed ?? '',
+          breedId: sampleBreed ? optionalText('sampleBreedId') : breeds[0]?.breedId,
+          varietyId: sampleBreed ? optionalText('sampleVarietyId') : breeds[0]?.varietyId,
+          weight: optionalNumber('sampleWeight') ?? 10,
+          coat: optionalText('sampleCoat'),
+          hasKnots: data.has('sampleKnots'),
+          extraIds: data.getAll('sampleExtra'),
+          authorizedDuration: optionalNumber('sampleDuration'),
+        },
+        { onSuccess: (result) => setSampleExtras(result.extras) },
+      );
+      return;
+    }
+    save.mutate(rules.length === 1 ? rules[0] : rules);
   }
 
   return (
@@ -137,6 +297,8 @@ export function CatalogVariants({
               onClick={() => {
                 save.reset();
                 setDeletedName('');
+                resetSample();
+                setSpecies('any');
                 setEditing('new');
               }}
             >
@@ -175,6 +337,7 @@ export function CatalogVariants({
                     {[
                       variant.rule.species,
                       variant.rule.breed,
+                      variant.varietyName,
                       variant.rule.coat,
                       weightLabel(variant.rule),
                     ]
@@ -201,6 +364,8 @@ export function CatalogVariants({
                     aria-label={`Editar ${variant.rule.name}`}
                     onClick={() => {
                       save.reset();
+                      resetSample();
+                      setSpecies(variant.rule.species ?? 'any');
                       setEditing(variant);
                     }}
                   >
@@ -225,7 +390,12 @@ export function CatalogVariants({
           </ul>
         </div>
       ) : (
-        <form className="form-stack" onSubmit={submit} key={current?.id ?? String(editing)}>
+        <form
+          className="form-stack"
+          onChange={() => simulate.reset()}
+          onSubmit={submit}
+          key={current?.id ?? String(editing)}
+        >
           <Field label="Nombre de la tarifa" htmlFor="variant-name">
             <input
               id="variant-name"
@@ -239,6 +409,7 @@ export function CatalogVariants({
             <Field label="Especie" htmlFor="variant-species">
               <SelectField
                 id="variant-species"
+                onValueChange={setSpecies}
                 name="species"
                 defaultValue={initial?.species ?? 'any'}
                 options={[
@@ -249,27 +420,76 @@ export function CatalogVariants({
             </Field>
             <Field label="Tipo de manto" htmlFor="variant-coat">
               <SelectField
+                key={species + coatOptions.join('|')}
                 id="variant-coat"
                 name="coat"
-                defaultValue={initial?.coat ?? 'any'}
+                defaultValue={
+                  species === (initial?.species ?? 'any') ? (initial?.coat ?? 'any') : 'any'
+                }
                 options={[
                   { value: 'any', label: 'Cualquiera' },
                   ...coatOptions.map((coat) => ({ value: coat, label: coat })),
                 ]}
               />
             </Field>
-            <Field
-              label="Raza"
-              htmlFor="variant-breed"
-              hint="En blanco se aplica a cualquier raza."
-            >
-              <input
-                id="variant-breed"
-                name="breed"
-                maxLength={80}
-                defaultValue={initial?.breed ?? ''}
-              />
-            </Field>
+            <BreedField
+              key={species}
+              onSelect={simulate.reset}
+              tariff
+              species={species === 'any' ? service.species : [species]}
+              initial={species === (initial?.species ?? 'any') ? (initial?.breed ?? '') : ''}
+              breedId={
+                species === (initial?.species ?? 'any')
+                  ? (initial?.breedId ?? undefined)
+                  : undefined
+              }
+              varietyId={
+                species === (initial?.species ?? 'any')
+                  ? (initial?.varietyId ?? undefined)
+                  : undefined
+              }
+            />
+            {!current && (
+              <div className="form-stack">
+                {Array.from({ length: count - 1 }, (_, i) => (
+                  <BreedField
+                    key={species + '-' + i}
+                    onSelect={simulate.reset}
+                    tariff
+                    species={species === 'any' ? service.species : [species]}
+                  />
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={count >= 50}
+                  onClick={() => {
+                    simulate.reset();
+                    setCount(count + 1);
+                  }}
+                >
+                  Añadir otra raza
+                </Button>
+                {count > 1 && (
+                  <>
+                    <small>
+                      Se crea una tarifa por raza, con prioridades consecutivas desde la indicada.
+                      Los campos vacíos se ignoran.
+                    </small>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        simulate.reset();
+                        setCount(count - 1);
+                      }}
+                    >
+                      Quitar última raza
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
             <Field label="Prioridad" htmlFor="variant-priority">
               <input
                 id="variant-priority"
@@ -282,25 +502,19 @@ export function CatalogVariants({
               />
             </Field>
             <Field label="Desde (kg, incluido)" htmlFor="variant-min-weight">
-              <input
+              <WeightInput
                 id="variant-min-weight"
                 name="minWeight"
-                type="number"
-                min="0.1"
-                max="150"
-                step="0.1"
-                defaultValue={initial?.minWeight ?? ''}
+                options={limits}
+                defaultValue={initial?.minWeight}
               />
             </Field>
             <Field label="Hasta (kg, excluido)" htmlFor="variant-max-weight">
-              <input
+              <WeightInput
                 id="variant-max-weight"
                 name="maxWeight"
-                type="number"
-                min="0.1"
-                max="150"
-                step="0.1"
-                defaultValue={initial?.maxWeight ?? ''}
+                options={limits}
+                defaultValue={initial?.maxWeight}
               />
             </Field>
             <Field label="Precio (€)" htmlFor="variant-price">
@@ -355,6 +569,180 @@ export function CatalogVariants({
             <input type="checkbox" name="active" defaultChecked={initial?.active ?? false} />{' '}
             Publicar tarifa
           </label>
+          <details>
+            <summary>Simular antes de publicar</summary>
+            <p>
+              Compara una mascota de prueba con la tarifa vigente y el borrador activo. Se usa la
+              primera raza si dejas la de prueba vacía.
+            </p>
+            <div className="form-grid">
+              <label>
+                Canal de reserva
+                <select
+                  value={online ? 'online' : 'manual'}
+                  onChange={(event) => {
+                    setOnline(event.target.value === 'online');
+                    setSampleExtras([]);
+                  }}
+                >
+                  <option value="manual">Gestión</option>
+                  <option value="online">Reserva online</option>
+                </select>
+              </label>
+              <label>
+                Especie de prueba
+                <select
+                  name="sampleSpecies"
+                  value={sampleSpecies}
+                  onChange={(event) => setSampleSpecies(event.target.value as typeof sampleSpecies)}
+                >
+                  {service.species.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <BreedField
+                sample
+                key={sampleSpecies}
+                species={[sampleSpecies]}
+                onSelect={simulate.reset}
+              />
+              <label>
+                Peso de prueba (kg)
+                <WeightInput
+                  name="sampleWeight"
+                  key={sampleSpecies + JSON.stringify(sampleOptions)}
+                  options={sampleOptions}
+                  defaultValue={
+                    sampleOptions.minWeight === 0.1 &&
+                    sampleOptions.step === 0.1 &&
+                    sampleOptions.maxWeight >= 10
+                      ? 10
+                      : sampleOptions.minWeight
+                  }
+                />
+              </label>
+              <label>
+                Hueco libre de prueba (minutos)
+                <input
+                  name="sampleMinutes"
+                  type="number"
+                  min={1}
+                  max={1440}
+                  placeholder="Opcional"
+                />
+                <small>
+                  Indica el tiempo útil tras la preparación. Esta prueba no consulta la agenda.
+                </small>
+              </label>
+              <label>
+                Manto de prueba
+                <select name="sampleCoat">
+                  {sampleOptions.coats.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              {sampleSpecies === 'Perro' && !!service.knotMinutes && (
+                <label>
+                  <input type="checkbox" name="sampleKnots" /> Con nudos
+                </label>
+              )}
+              {sampleSpecies === 'Perro' &&
+                !service.maintenanceBaseId &&
+                service.allowDirectAuthorization && (
+                  <label>
+                    Tiempo autorizado (min)
+                    <input type="number" name="sampleDuration" min={1} max={1440} />
+                  </label>
+                )}
+            </div>
+            {service.maintenanceBaseId && (
+              <div className="form-grid">
+                <label>
+                  Última visita válida
+                  <input name="lastVisit" type="date" />
+                </label>
+                <label>
+                  Fecha de la nueva cita
+                  <input name="visitDate" type="date" />
+                </label>
+                <small>
+                  Deja la última visita en blanco para probar una primera cita. La duración procede
+                  del servicio habitual.
+                </small>
+              </div>
+            )}
+            {sampleExtras.map((extra) => (
+              <label key={extra.id}>
+                <input type="checkbox" name="sampleExtra" value={extra.id} />
+                {extra.name} · +{euros(extra.price)} · +{extra.duration} min
+              </label>
+            ))}
+            <Button type="submit" value="simulate" variant="outline" disabled={simulate.isPending}>
+              Comparar tarifas
+            </Button>
+            {simulate.isError && (
+              <Notice error>
+                Revisa fechas, condiciones, razas duplicadas y prioridades disponibles.
+              </Notice>
+            )}
+            {simulate.data && (
+              <div role="status">
+                {simulate.data.restriction ? (
+                  <p>{simulate.data.restriction}</p>
+                ) : (
+                  <>
+                    <p>Vigente: {describe(simulate.data.published)}</p>
+                    <p>Con el borrador: {describe(simulate.data.proposed)}</p>
+                    <p>{compareQuotes(simulate.data, minutes)}</p>
+                    {minutes && simulate.data.proposed && (
+                      <p>
+                        {simulate.data.proposed.duration <= minutes
+                          ? 'La cita cabe en el hueco de prueba.'
+                          : `Tiempo adicional necesario: ${simulate.data.proposed.duration - minutes} min.`}
+                      </p>
+                    )}
+                    {simulate.data.proposed && (
+                      <>
+                        {online && (
+                          <p>
+                            {simulate.data.proposed.requiresApproval
+                              ? 'Requiere aprobación de Nazaret.'
+                              : 'Reserva directa.'}
+                          </p>
+                        )}
+                        {simulate.data.authorized && <p>Se aplica el tiempo autorizado.</p>}
+                        {simulate.data.maintenanceExceptionRequired && (
+                          <p>
+                            Fuera de plazo. Mantener el precio de iguala requiere que Nazaret
+                            confirme la excepción.
+                          </p>
+                        )}
+                        {withKnots && <p>Nudos: +{simulate.data.proposed.knotMinutes} min.</p>}
+                        {simulate.data.proposed.maintenanceUntil && (
+                          <p>
+                            Iguala válida hasta el{' '}
+                            {simulate.data.proposed.maintenanceUntil.split('-').reverse().join('/')}{' '}
+                            inclusive.
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+                {simulate.data.matches.length > 1 && (
+                  <p>
+                    Hay varias coincidencias, por orden de aplicación:{' '}
+                    {simulate.data.matches.join(', ')}.
+                  </p>
+                )}
+                {!!simulate.data.extras.length && (
+                  <small>Selecciona los extras y vuelve a comparar para incluirlos.</small>
+                )}
+              </div>
+            )}
+          </details>
           {save.isError && (
             <Notice error>
               No se pudo guardar la tarifa. Revisa los límites, el precio y que la prioridad sea

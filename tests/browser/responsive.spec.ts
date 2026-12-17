@@ -18,6 +18,9 @@ async function expectNoPageOverflow(page: Page) {
 test('pantallas principales sin errores ni desbordamiento de página', async ({
   page,
 }, testInfo) => {
+  await page.route('**/api/public/business', (route) =>
+    route.fulfill({ json: { contact: null, services: [] } }),
+  );
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   for (const path of [
@@ -203,8 +206,8 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
 }, testInfo) => {
   let cancellationHours = 8;
   let startIntervalMinutes = 15;
-  let morningLastStart = '';
-  let afternoonLastStart = '';
+  let preparationMinutes = '';
+  let maximumDays = '';
   const tuesday = { day: 2, start: '10:00', end: '14:00' };
   let hours = [{ day: 1, start: '09:00', end: '13:00' }, tuesday];
   await page.route('**/api/public/business', (route) =>
@@ -223,11 +226,11 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
     if (route.request().method() === 'PUT') {
       cancellationHours = route.request().postDataJSON().cancellationHours;
       startIntervalMinutes = route.request().postDataJSON().startIntervalMinutes;
-      morningLastStart = route.request().postDataJSON().morningLastStart;
-      afternoonLastStart = route.request().postDataJSON().afternoonLastStart;
+      preparationMinutes = route.request().postDataJSON().preparationMinutes;
+      maximumDays = route.request().postDataJSON().maximumDays;
     }
     return route.fulfill({
-      json: { cancellationHours, startIntervalMinutes, morningLastStart, afternoonLastStart },
+      json: { cancellationHours, startIntervalMinutes, preparationMinutes, maximumDays },
     });
   });
   await page.goto('/gestion/configuracion');
@@ -245,8 +248,8 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   await page.getByRole('button', { name: 'Editar reglas de reserva' }).click();
   await page.getByLabel('Plazo de cancelación (horas)').fill('12');
   await page.getByLabel('Intervalo entre horas de inicio (minutos)').fill('20');
-  await page.getByLabel('Última cita de la mañana').fill('12:00');
-  await page.getByLabel('Última cita de la tarde').fill('18:30');
+  await page.getByLabel('Preparación entre citas (minutos)').fill('5');
+  await page.getByLabel('Antelación máxima (días)').fill('60');
   await page.getByRole('button', { name: 'Guardar política de reservas' }).click();
   await expect(page.getByText('Política de reservas guardada.')).toBeVisible();
   await expect(page.getByText('12 h antes')).toBeVisible();
@@ -254,8 +257,8 @@ test('acciones táctiles y guardado de la política en tablet y móvil', async (
   await page.getByRole('button', { name: 'Editar reglas de reserva' }).click();
   await expect(page.getByLabel('Plazo de cancelación (horas)')).toHaveValue('12');
   await expect(page.getByLabel('Intervalo entre horas de inicio (minutos)')).toHaveValue('20');
-  await expect(page.getByLabel('Última cita de la mañana')).toHaveValue('12:00');
-  await expect(page.getByLabel('Última cita de la tarde')).toHaveValue('18:30');
+  await expect(page.getByLabel('Preparación entre citas (minutos)')).toHaveValue('5');
+  await expect(page.getByLabel('Antelación máxima (días)')).toHaveValue('60');
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).click();
   if (testInfo.project.name !== 'escritorio') {
     const smallControls = await page.locator('.button, .icon-button').evaluateAll((elements) =>

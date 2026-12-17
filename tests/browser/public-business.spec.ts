@@ -120,7 +120,7 @@ test('pide una cuenta para reservar y conserva el servicio elegido al registrars
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');
-  await page.getByLabel('Edad aproximada (meses)').fill('24');
+  await page.getByLabel('Fecha de nacimiento').fill('2022-01-01');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);

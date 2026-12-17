@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { readAvailability } from '../booking/availability';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, Modal, Notice } from '../../components/ui';
 import { SelectField } from '../../components/SelectField';
@@ -14,11 +15,17 @@ export const appointmentsUrl = '/api/management/appointments';
 export { ownerRequest };
 
 export function ManualBooking({
+  onPreview,
+  room,
   day,
+  initialStart = '',
   onClose,
   onSaved,
 }: {
+  onPreview?: (value?: { stamp: string; duration: number }) => void;
+  room?: number;
   day: string;
+  initialStart?: string;
   onClose: () => void;
   onSaved: (day: string) => void;
 }) {
@@ -31,7 +38,8 @@ export function ManualBooking({
   const [extraIds, setExtras] = useState<string[]>([]);
   const [hasKnots, setHasKnots] = useState(false);
   const [date, setDate] = useState(day);
-  const [startsAt, setStart] = useState('');
+  const [chosen, setStart] = useState('');
+  const startsAt = chosen || (date && initialStart.startsWith(date + 'T') ? initialStart : '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState<'client' | 'pet'>();
@@ -104,15 +112,23 @@ export function ManualBooking({
   const slots = useQuery({
     queryKey: ['owner-availability', clientId, petId, serviceId, date, extraIds, hasKnots],
     enabled: canSearch,
-    queryFn: async ({ signal }): Promise<string[]> => {
+    queryFn: async ({ signal }) => {
       const params = bookingParams({ clientId, petId, serviceId, date }, extraIds, hasKnots);
-      return (await ownerRequest(`${appointmentsUrl}/availability?${params}`, { signal })).json();
+      const response = await ownerRequest(appointmentsUrl + '/availability?' + params, { signal });
+      return readAvailability(response);
     },
   });
 
+  const duration = quote.data?.duration;
+  const valid = !!slots.data?.starts?.includes(startsAt);
+  useEffect(() => {
+    onPreview?.(valid && duration ? { stamp: startsAt, duration } : undefined);
+    return () => onPreview?.(undefined);
+  }, [startsAt, valid, duration, onPreview]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !quote.data || quote.isFetching || !slots.data?.includes(startsAt)) return;
+    if (saving || !quote.data || quote.isFetching || !slots.data?.starts?.includes(startsAt))
+      return;
     setSaving(true);
     setError('');
     try {
@@ -149,8 +165,13 @@ export function ManualBooking({
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
+      placement="right"
       title="Nueva cita"
-      description="Selecciona un hueco en el horario del negocio."
+      description={
+        initialStart
+          ? 'Franja elegida: ' + initialStart.slice(0, 16).replace('T', ' · ')
+          : 'Selecciona un hueco en el horario del negocio.'
+      }
     >
       {adding ? (
         <InlineBookingProfile
@@ -296,13 +317,15 @@ export function ManualBooking({
               <SelectField
                 id="booking-time"
                 required
-                disabled={!slots.data?.length || slots.isFetching}
-                value={startsAt}
+                disabled={!slots.data?.starts?.length || slots.isFetching}
+                value={slots.data?.starts?.includes(startsAt) ? startsAt : ''}
                 onValueChange={setStart}
                 placeholder="Selecciona un hueco"
-                options={(slots.data ?? []).map((slot) => ({
+                options={(slots.data?.starts ?? []).map((slot) => ({
                   value: slot,
-                  label: slot.slice(11, 16),
+                  label:
+                    slot.slice(11, 16) +
+                    (slots.data?.recommended.includes(slot.slice(11, 16)) ? ' · Recomendada' : ''),
                 }))}
               />
             </Field>
@@ -321,13 +344,37 @@ export function ManualBooking({
             )}
             {petId && services?.length === 0 && <p>No hay servicios activos para esta especie.</p>}
             {canSearch && slots.isFetching && <p role="status">Buscando huecos…</p>}
-            {slots.data?.length === 0 && (
+            {startsAt && slots.data?.starts?.includes(startsAt) && quote.data && (
+              <p role="status">
+                Horario previsto: {startsAt.slice(11, 16)} –{' '}
+                {new Date(Date.parse(startsAt + 'Z') + quote.data.duration * 60000)
+                  .toISOString()
+                  .slice(11, 16)}{' '}
+                · {quote.data.duration} min
+              </p>
+            )}
+            {canSearch && startsAt && slots.isSuccess && !slots.data?.starts.includes(startsAt) && (
+              <Notice error>
+                La cita necesita {quote.data?.duration} minutos y no cabe a las{' '}
+                {startsAt.slice(11, 16)}.{' '}
+                {room != null &&
+                  startsAt === initialStart &&
+                  'Había ' + room + ' minutos libres al seleccionar la franja.'}{' '}
+                Elige otra hora o fecha.
+              </Notice>
+            )}
+            {slots.data?.starts?.length === 0 && (
               <p>No quedan huecos para este servicio en la fecha elegida.</p>
             )}
             {error && <Notice error>{error}</Notice>}
             <Button
               type="submit"
-              disabled={!startsAt || slots.isFetching || quote.isFetching || saving}
+              disabled={
+                !slots.data?.starts?.includes(startsAt) ||
+                slots.isFetching ||
+                quote.isFetching ||
+                saving
+              }
             >
               {saving ? 'Guardando…' : 'Guardar cita'}
             </Button>

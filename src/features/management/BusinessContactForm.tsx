@@ -1,3 +1,4 @@
+import { LocationPicker } from './LocationPicker';
 import { SettingsSection } from './SettingsSection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
@@ -166,15 +167,7 @@ export function BusinessContactForm() {
                 required
               />
             </Field>
-            <Field label="Ubicación en el mapa" htmlFor="business-map-location">
-              <input
-                id="business-map-location"
-                name="mapLocation"
-                defaultValue={contact?.mapLocation ?? contact?.address}
-                maxLength={300}
-                required
-              />
-            </Field>
+            <LocationPicker initial={contact?.mapLocation ?? contact?.address ?? ''} />
             {error && <Notice error>{error}</Notice>}
             <Button type="submit" disabled={pending}>
               {pending ? 'Guardando…' : 'Publicar contacto'}

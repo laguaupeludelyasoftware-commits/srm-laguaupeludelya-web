@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { PageHeading } from '../../components/layout';
 import { SelectField } from '../../components/SelectField';
-import { Button, Field, Notice } from '../../components/ui';
+import { Button, EmptyState, Field, Notice } from '../../components/ui';
+import { PetCatalogSettings } from './PetCatalogSettings';
 import type { Service, Species } from '../../domain/models';
 import { euros } from '../../domain/rules';
 import type { BookingMode } from '../../data/public-business';
@@ -79,6 +80,7 @@ export function CatalogPage() {
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [showExtras, setShowExtras] = useState(false);
   const [showBreeds, setShowBreeds] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [variantService, setVariantService] = useState<ManagedService | null>(null);
   const [requiresMatchingTariff, setRequiresMatchingTariff] = useState(false);
   const [message, setMessage] = useState('');
@@ -218,6 +220,7 @@ export function CatalogPage() {
   if (showExtras) {
     return <CatalogExtras onClose={() => setShowExtras(false)} />;
   }
+  if (showOptions) return <PetCatalogSettings onClose={() => setShowOptions(false)} />;
   if (showBreeds) {
     return <CatalogBreeds onClose={() => setShowBreeds(false)} />;
   }
@@ -613,6 +616,9 @@ export function CatalogPage() {
           <Button variant="outline" onClick={() => setShowBreeds(true)}>
             Gestionar razas
           </Button>
+          <Button variant="outline" onClick={() => setShowOptions(true)}>
+            Mantos y pesos
+          </Button>
         </div>
       </div>
       <div className="list-toolbar">
@@ -629,7 +635,7 @@ export function CatalogPage() {
       {message && <Notice>{message}</Notice>}
       {catalog.isPending && <p role="status">Cargando servicios…</p>}
       {catalog.isError && <Notice error>No se pudo consultar el catálogo.</Notice>}
-      {catalog.data && (
+      {catalog.data && (page > 0 || catalog.data.items.length > 0) && (
         <ManagementPagination
           label="Paginación de servicios superior"
           itemNames={['servicio', 'servicios']}
@@ -639,15 +645,28 @@ export function CatalogPage() {
           onChange={setPage}
         />
       )}
-      {catalog.data?.items.length === 0 && (
-        <p>
-          {term
-            ? 'No hay servicios que coincidan con la búsqueda.'
-            : page === 0
-              ? 'Aún no hay servicios. Añade el primero para preparar el catálogo.'
-              : 'No hay servicios en esta página.'}
-        </p>
-      )}
+      {catalog.isSuccess &&
+        catalog.data.items.length === 0 &&
+        (term ? (
+          <EmptyState title="No hay coincidencias">
+            No hay servicios que coincidan con la búsqueda.
+          </EmptyState>
+        ) : page === 0 ? (
+          <EmptyState
+            title="Todavía no hay servicios"
+            action={
+              <Button onClick={() => openService('new')}>
+                <Plus size={17} /> Crear el primer servicio
+              </Button>
+            }
+          >
+            Añade un servicio para configurar su precio, duración y opciones de reserva.
+          </EmptyState>
+        ) : (
+          <EmptyState title="No hay servicios en esta página">
+            Vuelve a la página anterior para ver los servicios.
+          </EmptyState>
+        ))}
       <div className="catalog-grid service-catalog-grid">
         {catalog.data?.items.map((s) => (
           <article className="panel catalog-card" key={s.id}>
@@ -694,7 +713,7 @@ export function CatalogPage() {
           </article>
         ))}
       </div>
-      {catalog.data && (
+      {catalog.data && catalog.data.items.length > 0 && (
         <ManagementPagination
           label="Paginación de servicios inferior"
           itemNames={['servicio', 'servicios']}

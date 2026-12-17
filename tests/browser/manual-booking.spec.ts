@@ -274,6 +274,19 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
   await page.route('**/api/management/session', (route) => route.fulfill({ status: 204 }));
   let requiresMatchingTariff = false;
+  await page.route('**/api/public/breeds/Perro?*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'poodle',
+          name: 'Caniche',
+          aliases: 'Poodle',
+          varieties: ['Toy'],
+          varietyIds: ['toy'],
+        },
+      ],
+    }),
+  );
   await page.route('**/api/management/services', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/management/extras', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/management/services/bath', (route) => {
@@ -353,6 +366,52 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   await page.getByLabel('Precio (€)', { exact: true }).fill('30');
   await page.getByLabel('Precio máximo (€)').fill('38');
   await page.getByLabel('Duración (minutos)', { exact: true }).fill('60');
+  await page.route('**/api/management/services/bath/variants/simulate', (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.online).toBe(true);
+    expect(body.drafts.map((rule: { breed: string }) => rule.breed)).toEqual([
+      'Caniche',
+      'Mestizo',
+    ]);
+    expect(body.drafts[1].priority).toBe(11);
+    expect(body.drafts[0]).toMatchObject({ breedId: 'poodle', varietyId: 'toy' });
+    return route.fulfill({
+      json: {
+        published: null,
+        proposed: {
+          price: 30,
+          priceMax: 38,
+          duration: 60,
+          variantName: 'Tramo largo',
+          requiresApproval: true,
+        },
+        matches: ['Tramo largo', 'General'],
+        extras: [],
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'Añadir otra raza' }).click();
+  const breed = page.getByRole('combobox', { name: 'Raza', exact: true });
+  await breed.first().fill('Caniche');
+  await page.getByRole('option', { name: 'Caniche', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Variedad', exact: true }).selectOption('toy');
+  await breed.last().fill('Mestizo');
+  await page.getByText('Simular antes de publicar').click();
+  await page.getByLabel('Canal de reserva').selectOption('online');
+  await page.getByLabel('Manto de prueba').selectOption('Largo');
+  await page.getByLabel('Raza de prueba').fill('Mestizo');
+  await page.getByLabel(/Hueco libre de prueba/).fill('59');
+  await page.getByRole('button', { name: 'Comparar tarifas' }).click();
+  await expect(page.getByText('Requiere aprobación de Nazaret.')).toBeVisible();
+  await expect(page.getByText(/Hay varias coincidencias/)).toBeVisible();
+  await expect(page.getByText(/Con el borrador: Tramo largo/)).toBeVisible();
+  await expect(page.getByText(/Tiempo adicional necesario: 1 min/)).toBeVisible();
+  expect(saved).toBeUndefined();
+  await page.getByLabel('Peso de prueba (kg)').fill('25');
+  await expect(page.getByText(/Con el borrador:/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Quitar última raza' }).click();
+  await breed.first().clear();
+  await page.getByText('Simular antes de publicar').click();
   await page.getByRole('button', { name: 'Guardar tarifa' }).click();
   await expect(page.getByText('Tramo largo')).toBeVisible();
   await expect(page.getByText(/Prioridad 10/)).toBeVisible();
@@ -398,10 +457,10 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
       json: [{ id: 'pet', name: 'Milo', species: 'Perro', weight: 10, coat: 'Corto' }],
     }),
   );
-  let ageMonths = 24;
+  let birthDate = '2021-01-01';
   await page.route('**/api/management/clients/client/pets/pet/details', (route) => {
-    if (route.request().method() === 'PUT') ageMonths = route.request().postDataJSON().ageMonths;
-    return route.fulfill({ json: { ageMonths, healthNotes: 'Piel sensible' } });
+    if (route.request().method() === 'PUT') birthDate = route.request().postDataJSON().birthDate;
+    return route.fulfill({ json: { birthDate, healthNotes: 'Piel sensible' } });
   });
   await page.route('**/api/management/clients/client/pets/pet/history', (route) =>
     route.fulfill({
@@ -460,6 +519,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await page.route('**/api/management/appointments**', (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
+    if (pathname.endsWith('/plan')) return route.fulfill({ json: [] });
     if (pathname.endsWith('/reschedule/availability')) {
       const date = new URL(request.url()).searchParams.get('date');
       return route.fulfill({ json: [`${date}T11:00:00`] });
@@ -467,6 +527,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
     if (pathname.endsWith('/reschedule') && request.method() === 'PUT') {
       expect(request.postDataJSON()).toEqual({
         expectedStart: startsAt,
+        reason: 'Cambio de turno',
         startsAt: `${startsAt.slice(0, 10)}T11:00:00`,
       });
       if (++rescheduleAttempts === 1) return route.fulfill({ status: 409 });
@@ -547,6 +608,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   expect(decodeURIComponent(reminder ?? '')).toContain('10:00 (hora de Madrid)');
   await page.getByRole('button', { name: 'Cambiar fecha u hora' }).click();
   await choose('Nueva hora de Madrid', '11:00');
+  await page.getByLabel('Motivo del cambio').fill('Cambio de turno');
   await page.getByRole('button', { name: 'Confirmar cambio' }).click();
   await expect(page.getByText(/No se pudo reprogramar/)).toBeVisible();
   await expect(page.getByRole('dialog').getByText(/· 10:00$/)).toBeVisible();
@@ -564,7 +626,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)').fill('90');
   await authorizations.getByRole('button', { name: 'Guardar autorización' }).click();
   await expect(authorizations.getByText('Autorización guardada.')).toBeVisible();
-  await page.getByLabel('Edad aproximada (meses)').fill('36');
+  await page.getByLabel('Fecha de nacimiento').fill('2020-01-01');
   await page.getByRole('button', { name: 'Guardar ficha' }).click();
   await expect(page.getByText('Ficha guardada.')).toBeVisible();
   await page.reload();
@@ -572,7 +634,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await expect(
     authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)'),
   ).toHaveValue('90');
-  await expect(page.getByLabel('Edad aproximada (meses)')).toHaveValue('36');
+  await expect(page.getByLabel('Fecha de nacimiento')).toHaveValue('2020-01-01');
   await page.getByRole('link', { name: 'Volver a la ficha de Ana de Milo (Ana)' }).click();
   await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(
     'href',

@@ -1,3 +1,12 @@
+import { AppointmentEditor } from './AppointmentEditor';
+type Period = { start: string; end: string };
+type DayPlan = {
+  date: string;
+  shifts: Period[];
+  blocks: (Period & { id: string })[];
+  starts: string[];
+  minutesAvailable?: Record<string, number>;
+};
 import { useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +48,10 @@ type StoredAppointment = Omit<AgendaAppointment, 'status'> & {
     | 'REJECTED';
   canRecordAttendance: boolean;
   clientId: string;
+  publicNote?: string;
+  serviceId?: string;
+  extraIds?: string[];
+  revision?: number;
   clientRegisteredName?: string | null;
   petId: string;
   clientPhone?: string;
@@ -134,6 +147,50 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
   const days = Array.from({ length: count }, (_, i) => addDays(dateKey(start), i));
   const from = days[0];
   const until = addDays(from, count);
+  const [dropStart, setDropStart] = useState('');
+  const [preview, setPreview] = useState<{ stamp: string; duration: number }>();
+  const [picked, setPicked] = useState('');
+  const [blocking, setBlocking] = useState(false);
+  const [blockError, setBlockError] = useState('');
+  const plan = useQuery({
+    queryKey: ['owner-agenda', 'plan', from, until],
+    enabled: !demo && timedView,
+    queryFn: async ({ signal }): Promise<DayPlan[]> =>
+      (await ownerRequest(appointmentsUrl + '/plan?from=' + from + '&until=' + until, { signal }))
+        .json()
+        .then((days: DayPlan[]) =>
+          days.filter(
+            (day) =>
+              Array.isArray(day.shifts) && Array.isArray(day.blocks) && Array.isArray(day.starts),
+          ),
+        ),
+  });
+  async function changeBlock(id: string, data?: FormData) {
+    setBlockError('');
+    try {
+      await ownerRequest(
+        appointmentsUrl + '/blocks' + (id ? '/' + id : ''),
+        data
+          ? {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                start: data.get('date') + 'T' + data.get('start'),
+                end: data.get('date') + 'T' + data.get('end'),
+              }),
+            }
+          : { method: 'DELETE' },
+      );
+      setBlocking(false);
+      await Promise.all(
+        ['owner-agenda', 'owner-availability', 'online-booking-slots', 'reschedule-slots'].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    } catch {
+      setBlockError('Comprueba las horas y que el bloqueo no se solape con otra ocupación.');
+    }
+  }
   const agenda = useQuery({
     queryKey: ['owner-agenda', from, until],
     enabled: !demo,
@@ -184,7 +241,13 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
   const hours = demo
     ? state.settings.hours.filter((entry) => entry.enabled)
     : (business.data?.hours ?? []).map((entry) => ({ ...entry, day: entry.day % 7 }));
-  const openingHours = hours.filter((entry) => view !== 'day' || entry.day === weekday);
+  const openingHours =
+    plan.data?.flatMap((d) =>
+      [...d.shifts, ...d.blocks].map((p) => ({
+        start: p.start.slice(11, 16),
+        end: p.end.slice(11, 16),
+      })),
+    ) ?? hours.filter((entry) => view !== 'day' || entry.day === weekday);
   const visibleAppointments = columns.flatMap((column) => column.appointments);
   const rangeStart =
     Math.floor(
@@ -232,6 +295,11 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ['owner-agenda'] });
       await queryClient.invalidateQueries({ queryKey: ['online-booking-visits'] });
       await queryClient.invalidateQueries({ queryKey: ['management-pet-history'] });
+      await Promise.all(
+        ['owner-availability', 'online-booking-slots', 'reschedule-slots'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
       setEditingTreatment(false);
       setRejecting(false);
     } catch {
@@ -259,6 +327,7 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
         key={a.id}
         onClick={(event) => {
           appointmentTrigger.current = event.currentTarget;
+          setDropStart('');
           setSelected(a.id);
         }}
       >
@@ -290,6 +359,8 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
         <button
           type="button"
           key={appointment.id}
+          draggable={!demo && appointment.status === 'confirmed'}
+          onDragStart={(e) => e.dataTransfer.setData('application/x-appointment', appointment.id)}
           className={`timed-appointment agenda-${appointment.status}`}
           style={{
             top: position(start),
@@ -299,6 +370,7 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
           }}
           onClick={(event) => {
             appointmentTrigger.current = event.currentTarget;
+            setDropStart('');
             setSelected(appointment.id);
           }}
           aria-label={`${name}, ${time}, ${appointment.duration} min, ${statusLabels[appointment.status]}`}
@@ -332,12 +404,61 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
               </Link>
             </Button>
           ) : (
-            <Button onClick={() => setBooking(true)}>
-              <Plus size={17} /> Nueva cita
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setBlockError('');
+                  setBlocking(true);
+                }}
+              >
+                Bloquear franja
+              </Button>
+              <Button
+                onClick={() => {
+                  setPicked('');
+                  setBooking(true);
+                }}
+              >
+                <Plus size={17} /> Nueva cita
+              </Button>
+            </>
           )
         }
       />
+      {blocking && (
+        <Modal
+          open
+          onOpenChange={setBlocking}
+          title="Bloquear franja"
+          description="Esta franja dejará de estar disponible para todos."
+        >
+          <form
+            className="form-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void changeBlock('', new FormData(e.currentTarget));
+            }}
+          >
+            <label>
+              Fecha
+              <input type="date" name="date" required defaultValue={day} />
+            </label>
+            <label>
+              Desde
+              <input type="time" name="start" required />
+            </label>
+            <label>
+              Hasta
+              <input type="time" name="end" required />
+            </label>
+            {blockError && <Notice error>{blockError}</Notice>}
+            <Button type="submit">Guardar bloqueo</Button>
+          </form>
+        </Modal>
+      )}
+      {!blocking && blockError && <Notice error>{blockError}</Notice>}
+      {plan.isError && <Notice error>No se pudieron cargar las franjas disponibles.</Notice>}
       {rescheduleMessage && <Notice>{rescheduleMessage}</Notice>}
       {!demo && agenda.isPending && <p role="status">Cargando citas…</p>}
       {!demo && agenda.isError && <Notice error>No se pudo cargar la agenda.</Notice>}
@@ -510,6 +631,12 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
               </div>
             )}
             {columns.map(({ date, appointments }) => {
+              const schedule = plan.data?.find((d) => d.date === date);
+              const minute = (stamp: string) => timeMinute(stamp.slice(11, 16));
+              const area = (p: Period) => ({
+                top: position(minute(p.start)),
+                height: position(minute(p.end)) - position(minute(p.start)),
+              });
               return (
                 <div key={date} className={`calendar-day ${date === today ? 'is-today' : ''}`}>
                   <div className={`calendar-day-label ${timedView ? 'timeline-heading' : ''}`}>
@@ -519,10 +646,92 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
                   </div>
                   {timedView ? (
                     <div className="calendar-timeline" style={{ height: timelineHeight }}>
-                      {view === 'day' && !appointments.length && (demo || agenda.isSuccess) && (
-                        <p className="timeline-empty">Todavía no hay citas para este día.</p>
+                      {schedule && (
+                        <>
+                          <div className="shift-background" aria-hidden="true">
+                            {!schedule.shifts.length && 'Cerrado'}
+                          </div>
+                          {schedule.shifts.map((p) => (
+                            <div key={p.start} className="active-shift" style={area(p)} />
+                          ))}
+                          {schedule.starts.map((stamp, index) => {
+                            const start = minute(stamp);
+                            const end = Math.min(
+                              start + (schedule.minutesAvailable?.[stamp.slice(11, 16)] ?? 1440),
+                              schedule.starts[index + 1]
+                                ? minute(schedule.starts[index + 1])
+                                : 1440,
+                              ...schedule.shifts.map((p) => minute(p.end)).filter((n) => n > start),
+                              ...schedule.blocks
+                                .map((p) => minute(p.start))
+                                .filter((n) => n > start),
+                              ...appointments.map(startMinute).filter((n) => n > start),
+                            );
+                            return (
+                              <button
+                                key={stamp}
+                                className="agenda-slot"
+                                onDragOver={(e) => {
+                                  if (e.dataTransfer.types.includes('application/x-appointment'))
+                                    e.preventDefault();
+                                }}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  const id = e.dataTransfer.getData('application/x-appointment');
+                                  if (id) {
+                                    setDropStart(stamp);
+                                    setSelected(id);
+                                  }
+                                }}
+                                style={{
+                                  top: position(start),
+                                  height: position(end) - position(start),
+                                }}
+                                type="button"
+                                aria-label={'Añadir cita ' + date + ' a las ' + stamp.slice(11, 16)}
+                                onClick={() => {
+                                  setPicked(stamp);
+                                  setBooking(true);
+                                }}
+                              >
+                                <span>+ {stamp.slice(11, 16)}</span>
+                              </button>
+                            );
+                          })}
+                          {schedule.blocks.map((p) => (
+                            <button
+                              type="button"
+                              key={p.id}
+                              className="agenda-block"
+                              style={area(p)}
+                              onClick={() => {
+                                if (window.confirm('¿Retirar este bloqueo?'))
+                                  void changeBlock(p.id);
+                              }}
+                            >
+                              Bloqueado · {p.start.slice(11, 16)} – {p.end.slice(11, 16)}
+                            </button>
+                          ))}
+                        </>
                       )}
+                      {!schedule &&
+                        view === 'day' &&
+                        !appointments.length &&
+                        (demo || agenda.isSuccess) && (
+                          <p className="timeline-empty">Todavía no hay citas para este día.</p>
+                        )}
                       {renderTimedAppointments(appointments)}
+                      {booking && preview?.stamp.startsWith(date + 'T') && (
+                        <div
+                          className="agenda-preview"
+                          style={{
+                            top: position(minute(preview.stamp)),
+                            height: (hourHeight * preview.duration) / 60,
+                          }}
+                        >
+                          Nueva cita · {preview.duration} min
+                        </div>
+                      )}
                     </div>
                   ) : (
                     appointments.map(renderAppointment)
@@ -601,6 +810,9 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
               {!!storedAppointment.extraNames?.length && (
                 <p>Extras: {storedAppointment.extraNames.join(', ')}</p>
               )}
+              {storedAppointment.publicNote && (
+                <p>Observaciones para el cliente: {storedAppointment.publicNote}</p>
+              )}
               {storedAppointment.hasKnots && (
                 <Notice>Nudos declarados. Suplemento pendiente de valorar.</Notice>
               )}
@@ -636,7 +848,14 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
               {storedAppointment.status === 'CONFIRMED' &&
                 storedAppointment.canRecordAttendance === false && (
                   <>
+                    <AppointmentEditor
+                      key={storedAppointment.id}
+                      item={storedAppointment}
+                      close={() => setSelected(null)}
+                    />
                     <RescheduleAppointment
+                      revision={storedAppointment.revision}
+                      proposed={dropStart}
                       key={`${storedAppointment.id}-${storedAppointment.startsAt}`}
                       id={storedAppointment.id}
                       startsAt={storedAppointment.startsAt}
@@ -752,11 +971,11 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
                       });
                     }}
                   >
-                    <label htmlFor="rejection-reason">Motivo (opcional)</label>
-                    <textarea id="rejection-reason" name="reason" maxLength={500} />
+                    <label htmlFor="rejection-reason">Motivo de la cancelación</label>
+                    <textarea id="rejection-reason" name="reason" required maxLength={500} />
                     <p>
-                      Avisaremos al cliente por correo si tiene una dirección registrada. Si indicas
-                      un motivo, lo incluiremos.
+                      El cliente recibirá el motivo por correo y, si lo ha autorizado y está
+                      habilitado, por WhatsApp.
                     </p>
                     <Button type="submit" variant="danger" disabled={attendancePending}>
                       Confirmar cancelación
@@ -788,10 +1007,18 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
       )}
       {booking && (
         <ManualBooking
-          day={day}
+          onPreview={setPreview}
+          room={
+            plan.data?.find((d) => d.date === picked.slice(0, 10))?.minutesAvailable?.[
+              picked.slice(11, 16)
+            ]
+          }
+          initialStart={picked}
+          day={picked.slice(0, 10) || day}
           onClose={() => setBooking(false)}
           onSaved={(date) => {
             setDay(date);
+            void queryClient.invalidateQueries({ queryKey: ['online-booking-slots'] });
             setBooking(false);
             void queryClient.invalidateQueries({ queryKey: ['owner-agenda'] });
             void queryClient.invalidateQueries({ queryKey: ['owner-availability'] });

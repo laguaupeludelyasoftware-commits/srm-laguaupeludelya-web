@@ -7,7 +7,7 @@ const sessionKey = 'guaupelu-owner-session';
 
 /** Recupera el token de gestión de la pestaña que inició sesión. */
 export function ownerToken() {
-  return sessionStorage.getItem(sessionKey);
+  return sessionStorage.getItem(sessionKey) ?? localStorage.getItem(sessionKey);
 }
 
 export async function ownerRequest(path: string, options: RequestInit = {}) {
@@ -35,7 +35,11 @@ export async function checkOwnerSession(token: string, signal?: AbortSignal) {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   });
-  if (response.status === 401 || response.status === 403) return false;
+  if (response.status === 401 || response.status === 403) {
+    if (localStorage.getItem(sessionKey) === token) localStorage.removeItem(sessionKey);
+    if (sessionStorage.getItem(sessionKey) === token) sessionStorage.removeItem(sessionKey);
+    return false;
+  }
   if (response.status !== 204) throw new Error('No se pudo comprobar la sesión.');
   return true;
 }
@@ -50,6 +54,14 @@ export function OwnerLogout() {
       size="small"
       aria-label="Cerrar sesión"
       onClick={() => {
+        const token = ownerToken();
+        if (token?.startsWith('device-'))
+          void fetch('/api/management/session', {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer ' + token },
+            keepalive: true,
+          }).catch(() => {});
+        localStorage.removeItem(sessionKey);
         sessionStorage.removeItem(sessionKey);
         navigate('/acceso-gestion', { replace: true });
       }}
@@ -74,6 +86,13 @@ export function RequireOwner({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: false,
   });
   const { refetch } = session;
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key === sessionKey) void refetch();
+    }
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [refetch]);
   useEffect(() => {
     if (previousPath.current === pathname) return;
     previousPath.current = pathname;
@@ -134,7 +153,20 @@ export function OwnerAccess() {
         setMessage('Esta cuenta no tiene acceso al panel de gestión.');
         return;
       }
-      sessionStorage.setItem(sessionKey, token);
+      if (data.has('remember')) {
+        const device = await fetch('/api/management/session', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token },
+        });
+        if (!device.ok) throw new Error();
+        const remembered = await device.json();
+        if (!(await checkOwnerSession(remembered.token))) throw new Error();
+        sessionStorage.removeItem(sessionKey);
+        localStorage.setItem(sessionKey, remembered.token);
+      } else {
+        localStorage.removeItem(sessionKey);
+        sessionStorage.setItem(sessionKey, token);
+      }
       const from = state?.from;
       navigate(typeof from === 'string' && /^\/gestion(?:\/|$)/.test(from) ? from : '/gestion', {
         replace: true,
@@ -168,6 +200,9 @@ export function OwnerAccess() {
             required
           />
         </Field>
+        <label>
+          <input type="checkbox" name="remember" /> Recordar este navegador durante 30 días
+        </label>
         {message && <Notice error>{message}</Notice>}
         <Button className="mt-4" type="submit" disabled={pending}>
           {pending ? 'Comprobando…' : 'Entrar'}

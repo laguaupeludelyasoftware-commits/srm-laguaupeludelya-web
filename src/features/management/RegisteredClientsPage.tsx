@@ -1,3 +1,4 @@
+import { DniField } from '../customer/DniField';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -52,6 +53,16 @@ export function RegisteredClientsPage() {
   const selectedId = params.get('cliente');
   const petId = params.get('mascota');
   const queryClient = useQueryClient();
+  const identity = useMutation({
+    mutationFn: async (data: FormData) => {
+      await ownerRequest('/api/management/clients/' + selectedId + '/identity', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(data)),
+      });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['registered-clients'] }),
+  });
   const clientsKey = ['registered-clients', token];
   const clients = useQuery({
     queryKey: [...clientsKey, page, term],
@@ -94,6 +105,10 @@ export function RegisteredClientsPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (response.status === 409)
+        throw new Error(
+          'Hay citas o solicitudes activas. Resuélvelas en la agenda antes de eliminar la ficha.',
+        );
       if (!response.ok) throw new Error('No se pudo eliminar el cliente.');
     },
     onSuccess: async (_, deletedId) => {
@@ -204,6 +219,35 @@ export function RegisteredClientsPage() {
         )}
         {selected && token && (
           <>
+            {!petId && selected.hasAccount === false && (
+              <form
+                className="panel form-stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  identity.mutate(new FormData(e.currentTarget));
+                }}
+              >
+                <h2>Completar los datos de acceso</h2>
+                <p>El cliente podrá activar esta misma cuenta y conservará sus mascotas y citas.</p>
+                <label>
+                  Correo electrónico
+                  <input name="email" type="email" maxLength={254} required />
+                </label>
+                <label>
+                  Teléfono
+                  <input name="phone" type="tel" defaultValue={selected.phone} required />
+                </label>
+                <DniField id="legacy-dni" />
+                {identity.isError && (
+                  <Notice error>
+                    Comprueba el teléfono y que el correo y el documento estén disponibles.
+                  </Notice>
+                )}
+                <Button disabled={identity.isPending} type="submit">
+                  Guardar datos de acceso
+                </Button>
+              </form>
+            )}
             {!petId && !selected.inPersonValidated && validationPanel}
             <nav className="choice-row client-profile-nav" aria-label="Navegación de fichas">
               <Button asChild variant="outline">
@@ -270,7 +314,7 @@ export function RegisteredClientsPage() {
                 </div>
                 <Modal
                   title={`¿Eliminar la ficha de ${selectedLabel}?`}
-                  description="Se borrarán definitivamente sus datos, sus mascotas y sus citas, incluidas las próximas. De las citas atendidas solo se guardarán la fecha, el servicio y el precio presupuestado, sin vincularlos al cliente."
+                  description="Se borrarán definitivamente sus datos, sus mascotas y el historial de sus citas. Primero debes resolver las citas y solicitudes activas. De las citas atendidas solo se guardarán la fecha, el servicio y el precio presupuestado, sin vincularlos al cliente."
                   open={confirming}
                   onCloseAutoFocus={(event) => {
                     if (removeButton.current) {

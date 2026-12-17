@@ -42,7 +42,11 @@ test('busca razas por alias y conserva la ficha al editar y retirar', async ({ p
   await page.getByRole('button', { name: 'Gestionar razas' }).click();
   await page.getByRole('combobox', { name: 'Especie' }).click();
   await page.getByRole('option', { name: 'Gato', exact: true }).click();
+  const results = page.waitForResponse(
+    (response) => new URL(response.url()).searchParams.get('q') === 'Russian Blue',
+  );
   await page.getByRole('searchbox', { name: 'Buscar razas' }).fill('Russian Blue');
+  await results;
   await expect(page.getByText('Russian Blue', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /Fuente oficial/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Editar Azul ruso' }).click();
@@ -77,6 +81,7 @@ test('gestiona y retira variedades desde su raza', async ({ page }) => {
           name: 'Toy',
           aliases: 'Caniche Toy',
           active: active.toy,
+          pets: 2,
           sourceUrl: 'https://www.fci.be/es/nomenclature/CANICHE-172.html',
         },
       ],
@@ -94,6 +99,11 @@ test('gestiona y retira variedades desde su raza', async ({ page }) => {
   await page.getByRole('button', { name: 'Variedades de Caniche' }).click();
   await expect(page.getByRole('heading', { name: 'Variedades de Caniche' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Fuente oficial' })).toHaveCount(0);
+  await expect(page.getByText('Fichas vinculadas: 2')).toBeVisible();
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByRole('button', { name: 'Retirar Toy' }).click();
+  expect(active.toy).toBe(true);
+  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Retirar Toy' }).click();
   await expect(page.getByRole('button', { name: 'Recuperar Toy' })).toBeVisible();
   await page.getByRole('button', { name: 'Volver a razas' }).click();

@@ -9,6 +9,8 @@ type Variety = {
   name: string;
   aliases: string;
   active: boolean;
+  pets: number;
+  tariffs: number;
 };
 
 export function CatalogBreedVarieties({
@@ -33,6 +35,7 @@ export function CatalogBreedVarieties({
     Promise.all([
       queryClient.invalidateQueries({ queryKey }),
       queryClient.invalidateQueries({ queryKey: ['owner-breeds'] }),
+      queryClient.invalidateQueries({ queryKey: ['public-breeds'] }),
     ]);
   const save = useMutation({
     mutationFn: async (data: FormData) => {
@@ -122,6 +125,8 @@ export function CatalogBreedVarieties({
                 <li className="catalog-option-row catalog-tariff" key={variety.id}>
                   <div>
                     <strong>{variety.name}</strong>
+                    <small>Fichas vinculadas: {variety.pets}</small>
+                    <small>Tarifas vinculadas: {variety.tariffs ?? 0}</small>
                     {variety.aliases && <p className="muted">{variety.aliases}</p>}
                   </div>
                   <div className="catalog-extra-card-actions">
@@ -142,7 +147,17 @@ export function CatalogBreedVarieties({
                       variant="outline"
                       aria-label={`${variety.active ? 'Retirar' : 'Recuperar'} ${variety.name}`}
                       disabled={busy}
-                      onClick={() => status.mutate(variety)}
+                      onClick={() => {
+                        if (
+                          variety.active &&
+                          (variety.pets > 0 || variety.tariffs > 0) &&
+                          !window.confirm(
+                            `Fichas vinculadas: ${variety.pets}. Tarifas: ${variety.tariffs ?? 0}. Conservarán esta variedad, pero dejará de ofrecerse en nuevas selecciones. ¿Retirar ${variety.name}?`,
+                          )
+                        )
+                          return;
+                        status.mutate(variety);
+                      }}
                     >
                       {variety.active ? 'Retirar' : 'Recuperar'}
                     </Button>

@@ -1,3 +1,4 @@
+import { BirthFields } from '../customer/PetForm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, HeartPulse, Save, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -179,7 +180,7 @@ export function ManagementPetProfile({ path, petId }: { path: string; petId: str
   return (
     <div className="management-pet-layout">
       <div className="management-pet-care">
-        <ProfileForm<{ ageMonths: number | null; healthNotes: string }>
+        <ProfileForm<{ birthDate: string; approximateBirth: boolean; healthNotes: string }>
           path={`${path}/details`}
           title="Edad y salud"
           icon={HeartPulse}
@@ -187,21 +188,13 @@ export function ManagementPetProfile({ path, petId }: { path: string; petId: str
             void queryClient.invalidateQueries({ queryKey: ['client-pets'] });
           }}
           read={(data) => ({
-            ageMonths: data.get('age') === '' ? null : Number(data.get('age')),
+            birthDate: String(data.get('birthDate')),
+            approximateBirth: data.has('approximateBirth'),
             healthNotes: String(data.get('health')),
           })}
           fields={(value) => (
             <>
-              <Field label="Edad aproximada (meses)" htmlFor="profile-pet-age">
-                <input
-                  id="profile-pet-age"
-                  name="age"
-                  type="number"
-                  min={0}
-                  step={1}
-                  defaultValue={value.ageMonths ?? ''}
-                />
-              </Field>
+              <BirthFields pet={value} />
               <Field label="Enfermedades y observaciones internas" htmlFor="profile-pet-health">
                 <textarea
                   id="profile-pet-health"

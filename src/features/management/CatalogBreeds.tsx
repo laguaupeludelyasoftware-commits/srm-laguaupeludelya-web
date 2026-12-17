@@ -10,6 +10,8 @@ import { ManagementSearchField } from './ManagementSearchField';
 import { ownerRequest } from './OwnerAccess';
 
 type Breed = {
+  pets?: number;
+  tariffs?: number;
   id: string;
   name: string;
   aliases: string;
@@ -47,6 +49,7 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: catalogKey });
+      await queryClient.invalidateQueries({ queryKey: ['public-breeds'] });
       setEditing(undefined);
     },
   });
@@ -56,7 +59,11 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
         method: 'PUT',
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: catalogKey }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: catalogKey }),
+        queryClient.invalidateQueries({ queryKey: ['public-breeds'] }),
+      ]),
   });
 
   const sorted = [...(breeds.data ?? [])].sort((left, right) =>
@@ -176,6 +183,11 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
                   </div>
                   <div className="catalog-extra-card-actions">
                     <span className="badge">{breed.active ? 'Activa' : 'Retirada'}</span>
+                    {breed.pets != null && (
+                      <small>
+                        {breed.pets} fichas · {breed.tariffs} tarifas
+                      </small>
+                    )}
                     {breed.sourceStatus !== 'category' && (
                       <>
                         <Button
@@ -204,7 +216,16 @@ export function CatalogBreeds({ onClose }: { onClose: () => void }) {
                           variant="outline"
                           disabled={busy}
                           aria-label={`${breed.active ? 'Retirar' : 'Recuperar'} ${breed.name}`}
-                          onClick={() => changeStatus.mutate(breed)}
+                          onClick={() => {
+                            if (
+                              !breed.active ||
+                              (!breed.pets && !breed.tariffs) ||
+                              window.confirm(
+                                'Se retirará de las nuevas selecciones. Se conservan las fichas y tarifas existentes. ¿Continuar?',
+                              )
+                            )
+                              changeStatus.mutate(breed);
+                          }}
                         >
                           {breed.active ? 'Retirar' : 'Recuperar'}
                         </Button>

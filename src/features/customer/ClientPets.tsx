@@ -99,6 +99,10 @@ export function ClientPets({
         ),
       );
       void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          /quote|availability|booking-slots|booking-pets/.test(String(queryKey[0])),
+      });
       if (clientId) {
         void queryClient.invalidateQueries({ queryKey: ['registered-clients'] });
         void queryClient.invalidateQueries({ queryKey: ['booking-clients'] });
@@ -212,7 +216,11 @@ export function ClientPets({
                 {pet.species} · {pet.weight.toLocaleString('es-ES')} kg · Pelaje: {pet.coat}
               </p>
               {pet.breed && <p>Raza: {pet.breed}</p>}
-              {pet.ageMonths != null && <p>Edad aproximada: {pet.ageMonths} meses</p>}
+              {pet.ageMonths != null && (
+                <p>
+                  Edad{pet.approximateBirth ? ' aproximada' : ''}: {pet.ageMonths} meses
+                </p>
+              )}
               {pet.notes && <p>{pet.notes}</p>}
             </>
           );
@@ -240,7 +248,11 @@ export function ClientPets({
                     {pet.breed && ` · ${pet.breed}`}
                   </p>
                   <p>Pelaje: {pet.coat}</p>
-                  {pet.ageMonths != null && <p>Edad aproximada: {pet.ageMonths} meses</p>}
+                  {pet.ageMonths != null && (
+                    <p>
+                      Edad{pet.approximateBirth ? ' aproximada' : ''}: {pet.ageMonths} meses
+                    </p>
+                  )}
                   {pet.notes && <p>{pet.notes}</p>}
                 </div>
                 <div className="management-pet-actions">

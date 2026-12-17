@@ -1,26 +1,36 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { defaults, usePetOptions } from './petOptions';
+import { WeightInput } from './WeightInput';
+import { BreedField } from './BreedField';
 import { Button, Field, Notice } from '../../components/ui';
 import { SelectField } from '../../components/SelectField';
 import { useDemo } from '../../data/demo-store';
 import type { Pet, Species } from '../../domain/models';
 
-export type PetDetails = Omit<Pet, 'id' | 'clientId'> & { ageMonths?: number | null };
-export const coatOptions = ['Corto', 'Medio', 'Largo', 'Doble capa', 'Rizado', 'Duro', 'No lo sé'];
+export type PetDetails = Omit<Pet, 'id' | 'clientId'> & {
+  ageMonths?: number | null;
+  birthDate?: string;
+  approximateBirth?: boolean;
+  breedId?: string;
+  varietyId?: string;
+};
+export const coatOptions = defaults.coats;
 
 /** Lee los campos que comparten el alta real y el formulario de demostración. */
 export function readPetFields(form: HTMLFormElement): PetDetails {
   const data = new FormData(form);
-  const ageMonths = data.get('ageMonths');
   return {
     name: String(data.get('name')).trim(),
     species: String(data.get('species')) as Species,
     weight: Number(data.get('weight')),
     breed: String(data.get('breed')).trim(),
+    breedId: String(data.get('breedId') ?? '') || undefined,
+    varietyId: String(data.get('varietyId') ?? '') || undefined,
     coat: String(data.get('coat')),
     notes: String(data.get('notes')).trim(),
-    ...(ageMonths ? { ageMonths: Number(ageMonths) } : {}),
+    birthDate: String(data.get('birthDate') ?? ''),
+    approximateBirth: data.has('approximateBirth'),
   };
 }
 
@@ -61,36 +71,67 @@ export function PetForm({ clientId, onSaved }: { clientId: string; onSaved: () =
   );
 }
 
+export function BirthFields({ pet }: { pet?: Pick<PetDetails, 'birthDate' | 'approximateBirth'> }) {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const today = ['year', 'month', 'day']
+    .map((type) => parts.find((p) => p.type === type)?.value)
+    .join('-');
+  return (
+    <div className="form-stack">
+      <Field
+        label="Fecha de nacimiento"
+        htmlFor="pet-birth-date"
+        hint="Si no sabes el día exacto, elige una fecha orientativa."
+      >
+        <input
+          id="pet-birth-date"
+          name="birthDate"
+          type="date"
+          min="0001-01-01"
+          max={today}
+          onInput={(event) => {
+            const input = event.currentTarget;
+            input.setCustomValidity(
+              input.value && (input.value.length > 10 || input.value > today)
+                ? 'La fecha de nacimiento no puede ser futura.'
+                : '',
+            );
+          }}
+          required
+          defaultValue={pet?.birthDate ?? ''}
+        />
+      </Field>
+      <label>
+        <input name="approximateBirth" type="checkbox" defaultChecked={pet?.approximateBirth} />{' '}
+        Fecha aproximada
+      </label>
+    </div>
+  );
+}
+
 /** Campos editables de la ficha de una mascota. */
 export function PetFields({
   species,
   pet,
   styledSelect = false,
-  requireAge = false,
-  useBreedCatalog = false,
 }: {
   species: Species[];
   pet?: PetDetails;
   styledSelect?: boolean;
-  requireAge?: boolean;
-  useBreedCatalog?: boolean;
 }) {
   const [selectedSpecies, setSelectedSpecies] = useState(pet?.species ?? species[0]);
-  const breeds = useQuery({
-    queryKey: ['public-breeds', selectedSpecies],
-    enabled: useBreedCatalog && Boolean(selectedSpecies),
-    queryFn: async ({ signal }): Promise<string[]> => {
-      const response = await fetch(`/api/public/breeds/${encodeURIComponent(selectedSpecies)}`, {
-        signal,
-      });
-      if (!response.ok) throw new Error('No se pudo cargar el catálogo de razas.');
-      return response.json();
-    },
-  });
-  const breedOptions = useBreedCatalog
-    ? Array.from(new Set([...(breeds.data ?? []), 'Mestizo']))
-    : [];
-
+  const catalog = usePetOptions(selectedSpecies);
+  const options = catalog.data ?? defaults;
+  const previous = selectedSpecies === pet?.species ? pet : undefined;
+  const coats =
+    previous?.coat && !options.coats.includes(previous.coat)
+      ? [previous.coat, ...options.coats]
+      : options.coats;
   function petSelect(name: 'species' | 'coat', choices: readonly string[], defaultValue?: string) {
     const id = `pet-${name}`;
     return styledSelect ? (
@@ -130,57 +171,37 @@ export function PetFields({
           {petSelect('species', species, pet?.species)}
         </Field>
         <Field label="Peso aproximado (kg)" htmlFor="pet-weight">
-          <input
+          <WeightInput
             id="pet-weight"
             name="weight"
-            type="number"
-            min="0.1"
-            max="150"
-            step="0.1"
+            options={options}
+            key={selectedSpecies}
             required
-            defaultValue={pet?.weight}
+            defaultValue={previous?.weight}
             placeholder="6"
           />
+          <small>
+            {options.minWeight}–{options.maxWeight} kg · incrementos de {options.step} kg
+          </small>
         </Field>
       </div>
-      {requireAge && (
-        <Field label="Edad aproximada (meses)" htmlFor="pet-age">
-          <input
-            id="pet-age"
-            name="ageMonths"
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
-            required
-            defaultValue={pet?.ageMonths ?? ''}
-          />
-        </Field>
-      )}
+      <BirthFields pet={pet} />
       <div className="form-grid">
-        <Field label="Raza" htmlFor="pet-breed" hint="Si es mestizo, indica Mestizo.">
-          <input
-            id="pet-breed"
-            key={useBreedCatalog ? selectedSpecies : undefined}
-            name="breed"
-            list={useBreedCatalog ? 'pet-breed-options' : undefined}
-            required
-            pattern={String.raw`.*\S.*`}
-            maxLength={80}
-            defaultValue={
-              !useBreedCatalog || pet?.species === selectedSpecies ? pet?.breed : undefined
-            }
-          />
-          {useBreedCatalog && (
-            <datalist id="pet-breed-options">
-              {breedOptions.map((breed) => (
-                <option key={breed} value={breed} />
-              ))}
-            </datalist>
-          )}
-        </Field>
+        <BreedField
+          key={selectedSpecies}
+          species={[selectedSpecies]}
+          initial={pet?.species === selectedSpecies ? pet.breed : ''}
+          breedId={pet?.species === selectedSpecies ? pet.breedId : undefined}
+          varietyId={pet?.species === selectedSpecies ? pet.varietyId : undefined}
+        />
         <Field label="Pelaje" htmlFor="pet-coat">
-          {petSelect('coat', coatOptions, pet?.coat ?? 'No lo sé')}
+          <div key={selectedSpecies + coats.join('|')}>
+            {petSelect(
+              'coat',
+              coats,
+              previous?.coat ?? (coats.includes('No lo sé') ? 'No lo sé' : coats[0]),
+            )}
+          </div>
         </Field>
       </div>
       <Field label="Algo que debamos saber (opcional)" htmlFor="pet-notes">

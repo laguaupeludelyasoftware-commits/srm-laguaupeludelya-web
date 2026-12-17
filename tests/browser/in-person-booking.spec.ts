@@ -32,7 +32,7 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
         name: client.name,
         phone: client.phone,
         dni: '12345678Z',
-        pet: { name: 'Lúa', weight: 12 },
+        pet: { name: 'Lúa', weight: 12, birthDate: '2022-01-01', approximateBirth: true },
       });
       const pet = { ...input.pet, id: 'lua' };
       pets = [pet];
@@ -83,6 +83,19 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
     startsAt = route.request().postDataJSON().startsAt;
     return route.fulfill({ status: 201 });
   });
+  await page.route('**/api/public/breeds/Perro?*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'poodle',
+          name: 'Caniche',
+          aliases: 'Poodle',
+          varieties: ['Toy'],
+          varietyIds: ['toy'],
+        },
+      ],
+    }),
+  );
   await page.goto('/gestion');
   await page.getByRole('button', { name: 'Nueva cita' }).click();
   await page.getByRole('button', { name: 'Nueva ficha de cliente' }).click();
@@ -91,6 +104,28 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByLabel('Teléfono de contacto').fill('600123456');
   await page.getByLabel('DNI o NIE').fill('12345678Z');
   await page.getByLabel('¿Cómo se llama?').fill('Lúa');
+  await page.getByLabel('Peso aproximado (kg)').fill('12');
+  const birth = page.getByLabel('Fecha de nacimiento');
+  await birth.fill('2999-01-01');
+  await expect(birth).toHaveJSProperty('value', '2999-01-01');
+  expect(await birth.evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(false);
+  await birth.fill('2022-01-01');
+  await page.getByLabel('Fecha aproximada').check();
+  await page.getByLabel('Raza', { exact: true }).fill('poodle');
+  await page.getByRole('option', { name: 'Caniche' }).click();
+  await page.getByLabel('Variedad').selectOption('toy');
+  await page.route('**/api/public/breeds/Gato?*', (route) => route.abort());
+  await page.locator('#pet-species').click();
+  await page.getByRole('option', { name: 'Gato' }).click();
+  await expect(page.getByLabel('Raza', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Variedad')).toHaveCount(0);
+  await page.route('**/api/public/breeds/Gato?*', (route) => route.fulfill({ json: [] }));
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+  await expect(page.getByText(/No se pudo cargar el catálogo/)).toHaveCount(0);
+  await page.getByLabel('Raza', { exact: true }).fill('Descon');
+  await page.getByRole('option', { name: 'Desconocida' }).click();
+  await page.locator('#pet-species').click();
+  await page.getByRole('option', { name: 'Perro' }).click();
   await page.getByLabel('Peso aproximado (kg)').fill('12');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Guardar ficha y mascota' }).click();
@@ -101,6 +136,7 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByRole('button', { name: 'Añadir mascota a este cliente' }).click();
   await page.getByLabel('¿Cómo se llama?').fill('Lola');
   await page.getByLabel('Peso aproximado (kg)').fill('8');
+  await page.getByLabel('Fecha de nacimiento').fill('2022-01-01');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Guardar mascota', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Mascota', exact: true })).toHaveText('Lola');
@@ -108,6 +144,7 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   await page.getByRole('option', { name: 'Baño · 45 min', exact: true }).click();
   await page.getByRole('combobox', { name: 'Hora de Madrid', exact: true }).click();
   await page.getByRole('option', { name: '11:00', exact: true }).click();
+  await expect(page.locator('.agenda-preview')).toContainText('45 min');
   await page.getByRole('button', { name: 'Guardar cita' }).click();
   await expect(page.getByRole('button', { name: /Lola, 11:00, 45 min/ })).toBeVisible();
 });
@@ -165,6 +202,7 @@ test('da de alta un cliente y su mascota desde el directorio', async ({ page }) 
   await form.getByLabel('DNI o NIE').fill('12345678Z');
   await form.getByLabel(/se llama/).fill(pet.name);
   await form.getByLabel('Peso aproximado (kg)').fill(String(pet.weight));
+  await form.getByLabel('Fecha de nacimiento').fill('2022-01-01');
   await form.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await form.getByRole('button', { name: 'Guardar ficha y mascota' }).click();
   await expect(page).toHaveURL(/[?]cliente=onsite$/);

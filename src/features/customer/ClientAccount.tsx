@@ -136,7 +136,7 @@ export function ClientAccess({
               400: 'Revisa tus datos y los de tu mascota.',
               401: 'El registro de clientes está cerrado en este momento.',
               403: 'El registro de clientes está cerrado en este momento.',
-              409: 'Ya hay una cuenta con ese correo. Puedes iniciar sesión.',
+              409: 'Ya existe una cuenta con ese correo o DNI/NIE. Revisa los datos o inicia sesión.',
               503: 'No se pudo enviar el enlace de verificación. Vuelve a intentarlo.',
             }
           : {
@@ -315,7 +315,7 @@ export function ClientAccess({
               </Field>
             )}
             {register && registrationStep === 2 && (
-              <PetFields species={['Perro', 'Gato']} pet={pet} requireAge useBreedCatalog />
+              <PetFields species={['Perro', 'Gato']} pet={pet} />
             )}
             {error && <Notice error>{error}</Notice>}
             <Button type="submit" className="client-access-submit" disabled={pending}>

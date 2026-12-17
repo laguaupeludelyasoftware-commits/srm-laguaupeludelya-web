@@ -7,7 +7,7 @@ import { ownerRequest } from './ManualBooking';
 
 const path = '/api/management/whatsapp-reminders';
 const key = ['owner-whatsapp-reminders'];
-type Policy = { enabled: boolean; leadHours: number };
+type Policy = { emailEnabled?: boolean; enabled: boolean; leadHours: number };
 type Settings = Policy & {
   providerEnabled: boolean;
   attempts: {
@@ -54,6 +54,7 @@ export function ReminderSettings() {
     const data = new FormData(event.currentTarget);
     save.mutate({
       enabled: settings.data?.providerEnabled ? data.has('enabled') : false,
+      emailEnabled: data.has('emailEnabled'),
       leadHours: Number(data.get('hours')),
     });
   }
@@ -164,6 +165,10 @@ export function ReminderSettings() {
                 defaultChecked={active}
               />
               Activar recordatorios automáticos
+            </label>
+            <label className="checkbox-line">
+              <input type="checkbox" name="emailEnabled" defaultChecked={policy.emailEnabled} />
+              Enviar también un recordatorio por correo
             </label>
             {save.isError && <Notice error>No se pudo guardar la configuración.</Notice>}
             <Button type="submit" disabled={save.isPending}>

@@ -14,11 +14,12 @@ export function DniField({ id, defaultValue }: { id: string; defaultValue?: stri
         id={id}
         name="dni"
         pattern={dniPattern}
-        maxLength={9}
+        maxLength={20}
         defaultValue={defaultValue}
         autoCapitalize="characters"
         spellCheck={false}
         onChange={({ currentTarget: input }) => {
+          input.value = input.value.replace(/\s/g, '').toUpperCase();
           input.setCustomValidity('');
           if (input.validity.valueMissing || input.validity.patternMismatch) return;
           const dni = input.value.toUpperCase();

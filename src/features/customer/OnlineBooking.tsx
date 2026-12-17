@@ -1,3 +1,4 @@
+import { readAvailability } from '../booking/availability';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, PawPrint, Scissors } from 'lucide-react';
@@ -29,6 +30,11 @@ const fullDay = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' });
 const monthAndYear = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 const monthShort = new Intl.DateTimeFormat('es-ES', { month: 'short' });
 type Visit = {
+  publicNote?: string;
+  petId?: string;
+  serviceId?: string;
+  recommendation?: string;
+  finalPrice?: number | null;
   id: string;
   startsAt: string;
   duration: number;
@@ -111,10 +117,16 @@ function VisitCard({
             <Clock3 size={16} aria-hidden="true" /> {visit.startsAt.slice(11, 16)} ·{' '}
             {visit.duration} min
           </span>
-          <strong>{bookingPrice(visit.price, visit.priceMax)}</strong>
+          <strong>
+            {visit.finalPrice != null ? 'Presupuesto: ' : ''}
+            {bookingPrice(visit.price, visit.priceMax)}
+          </strong>
         </div>
         {!!visit.extraNames?.length && <p>Extras: {visit.extraNames.join(', ')}</p>}
         {visit.variantName && <p>Variante: {visit.variantName}</p>}
+        {visit.finalPrice != null && <p>Precio final: {bookingPrice(visit.finalPrice, null)}</p>}
+        {visit.recommendation && <p>Recomendaciones: {visit.recommendation}</p>}
+        {visit.publicNote && <p>{visit.publicNote}</p>}
         {visit.rejectionReason && <p className="visit-card-reason">{visit.rejectionReason}</p>}
         {visit.canCancel &&
           (confirming ? (
@@ -164,7 +176,9 @@ export function OnlineBooking({
   requestParams.delete('seccion');
   const visitsParams = new URLSearchParams(requestParams);
   visitsParams.set('seccion', 'citas');
-  const [petId, setPet] = useState('');
+  const [historyPet, setHistoryPet] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('');
+  const [petId, setPet] = useState(params.get('mascota') ?? '');
   const [serviceId, setService] = useState(params.get('servicio') ?? '');
   const [extraIds, setExtras] = useState<string[]>([]);
   const [hasKnots, setHasKnots] = useState(false);
@@ -225,7 +239,7 @@ export function OnlineBooking({
       (service) =>
         service.species.includes(pet.species) && bookingModeFor(service, pet.species) === 'CONTACT',
     );
-  const canQuote = emailVerified && !!(pet && selected);
+  const canQuote = !showingVisits && emailVerified && !!(pet && selected);
   const quote = useBookingQuote(
     url,
     token,
@@ -255,7 +269,7 @@ export function OnlineBooking({
       enabled: step >= timeStep && canCheckAvailability && day >= today,
       gcTime: 0,
       retry: false,
-      queryFn: async ({ signal }): Promise<string[]> => {
+      queryFn: async ({ signal }) => {
         const result = await request(
           `${url}/availability?${bookingParams({ date: day, petId, serviceId }, extraIds, hasKnots)}`,
           { signal },
@@ -267,13 +281,13 @@ export function OnlineBooking({
         if (result.status === 409)
           throw new Error('Ya tienes una cita futura. Puedes consultarla en Mis citas.');
         if (!result.ok) throw new Error('No se pudieron consultar los huecos.');
-        return result.json();
+        return readAvailability(result);
       },
     })),
   });
   const slots = availability[days.indexOf(date)];
   const availableStart = !!(
-    slots?.data?.includes(start) &&
+    slots?.data?.starts?.includes(start) &&
     !slots.isFetching &&
     !slots.isError &&
     date >= today
@@ -396,6 +410,11 @@ export function OnlineBooking({
     const history = allVisits
       .filter((visit) => !isUpcomingVisit(visit, now))
       .sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+    const filteredHistory = history.filter(
+      (v) =>
+        (!historyPet || (v.petId ?? v.petName) === historyPet) &&
+        (!historyStatus || v.status === historyStatus),
+    );
     const renderVisit = (visit: Visit) => (
       <VisitCard
         key={visit.id}
@@ -444,13 +463,76 @@ export function OnlineBooking({
             )}
           </section>
         )}
-        {history.length > 0 && (
+        {visits.isSuccess && (
           <section
             className="client-visit-list client-visit-history"
             aria-labelledby="visit-history-heading"
           >
             <h2 id="visit-history-heading">Historial</h2>
-            {history.map(renderVisit)}
+            {!history.length ? (
+              <p>Aún no hay citas en tu historial.</p>
+            ) : (
+              <>
+                <div className="form-grid">
+                  <label>
+                    Mascota
+                    <select value={historyPet} onChange={(e) => setHistoryPet(e.target.value)}>
+                      <option value="">Todas las mascotas</option>
+                      {Array.from(
+                        new Map(history.map((v) => [v.petId ?? v.petName, v.petName])),
+                      ).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Estado
+                    <select
+                      value={historyStatus}
+                      onChange={(e) => setHistoryStatus(e.target.value)}
+                    >
+                      <option value="">Todos los estados</option>
+                      {Array.from(new Set(history.map((v) => v.status))).map((status) => (
+                        <option key={status} value={status}>
+                          {status === 'REJECTED' ? 'Cancelada por el local' : visitLabels[status]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {filteredHistory.length === 0 && <p>No hay citas con estos filtros.</p>}
+                {filteredHistory.map((visit) => (
+                  <div key={visit.id}>
+                    {renderVisit(visit)}
+                    {visit.petId && visit.serviceId && (
+                      <Button
+                        variant="outline"
+                        type="button"
+                        onClick={() => {
+                          setServicePage(undefined);
+                          setWeekStart(today);
+                          setCancelId('');
+                          setMessage('');
+                          setError('');
+                          setPet(visit.petId!);
+                          setService(visit.serviceId!);
+                          setExtras([]);
+                          setHasKnots(false);
+                          setDate('');
+                          setStart('');
+                          setStep(0);
+                          setParams({ mascota: visit.petId!, servicio: visit.serviceId! });
+                        }}
+                      >
+                        Volver a reservar
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </>
+            )}
           </section>
         )}
       </div>
@@ -678,7 +760,9 @@ export function OnlineBooking({
                               {days.map((day, index) => {
                                 const daySlots = availability[index];
                                 const available =
-                                  daySlots.isSuccess && daySlots.data.length > 0 && day >= today;
+                                  daySlots.isSuccess &&
+                                  daySlots.data?.starts.length > 0 &&
+                                  day >= today;
                                 const dayLabel = fullDay.format(localDate(day, '12:00'));
                                 return (
                                   <button
@@ -704,23 +788,25 @@ export function OnlineBooking({
                             {availabilityError && (
                               <Notice error>{availabilityError.message}</Notice>
                             )}
-                            {date && slots?.isSuccess && !slots.data.length && (
+                            {date && slots?.isSuccess && !slots.data?.starts.length && (
                               <p>No quedan huecos para esta fecha.</p>
                             )}
                             {!date &&
-                              availability.every((day) => day.isSuccess && !day.data.length) && (
+                              availability.every(
+                                (day) => day.isSuccess && !day.data.starts.length,
+                              ) && (
                                 <p>
                                   No quedan huecos en estos días. Prueba con la semana siguiente.
                                 </p>
                               )}
-                            {!!slots?.data?.length && !slots.isError && (
+                            {!!slots?.data?.starts?.length && !slots.isError && (
                               <fieldset
                                 className="online-calendar-times"
                                 disabled={slots.isFetching || pending}
                               >
                                 <legend>Horas disponibles</legend>
                                 <div>
-                                  {slots.data.map((slot) => (
+                                  {slots.data.starts.map((slot) => (
                                     <label key={slot}>
                                       <input
                                         type="radio"
@@ -728,7 +814,12 @@ export function OnlineBooking({
                                         checked={start === slot}
                                         onChange={() => setStart(slot)}
                                       />
-                                      <span>{slot.slice(11, 16)}</span>
+                                      <span>
+                                        {slot.slice(11, 16)}
+                                        {slots.data?.recommended.includes(slot.slice(11, 16)) && (
+                                          <small style={{ display: 'block' }}>Recomendada</small>
+                                        )}
+                                      </span>
                                     </label>
                                   ))}
                                 </div>

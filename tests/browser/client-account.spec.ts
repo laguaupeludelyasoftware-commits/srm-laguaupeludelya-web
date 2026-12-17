@@ -49,14 +49,14 @@ test('separa las próximas citas del historial y permite cancelar desde la ficha
   const upcoming = page.getByRole('region', { name: 'Próximas citas' });
   const history = page.getByRole('region', { name: 'Historial' });
   await expect(upcoming.getByText('Pendiente de aprobación')).toBeVisible();
-  await expect(history.getByText('Realizada')).toBeVisible();
+  await expect(history.getByRole('article').getByText('Realizada')).toBeVisible();
   await upcoming.getByRole('button', { name: 'Cancelar cita' }).click();
   await upcoming.getByRole('button', { name: 'Conservar cita' }).click();
   expect(cancelled).toBe(false);
   await upcoming.getByRole('button', { name: 'Cancelar cita' }).click();
   await upcoming.getByRole('button', { name: 'Confirmar cancelación' }).click();
   await expect(upcoming.getByText('No tienes próximas citas.')).toBeVisible();
-  await expect(history.getByText('Cancelada en plazo')).toBeVisible();
+  await expect(history.getByRole('article').getByText('Cancelada en plazo')).toBeVisible();
 });
 
 test('gestiona las mascotas desde sus fichas en el perfil', async ({ page }) => {
@@ -207,6 +207,91 @@ test('establece la primera contraseña y entra en la cuenta creada en peluquerí
   await expect(page.getByRole('heading', { name: 'Hola, Ana' })).toBeVisible();
   await expect(page.getByText('Verificación de correo pendiente.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Lúa' })).toHaveCount(0);
+});
+
+test('filtra el historial y repite con la tarifa y los horarios actuales', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-11T09:00:00+01:00'));
+  await page.addInitScript(() => sessionStorage.setItem('guaupelu-client-session', 'client-test'));
+  await page.route('**/api/auth/client/me', (route) =>
+    route.fulfill({
+      json: {
+        name: 'Ana',
+        email: 'ana@example.test',
+        emailVerified: true,
+        inPersonValidated: true,
+      },
+    }),
+  );
+  await page.route('**/api/auth/client/pets', (route) =>
+    route.fulfill({
+      json: [{ id: 'pet', name: 'Milo', species: 'Perro', weight: 12, coat: 'Largo' }],
+    }),
+  );
+  await page.route('**/api/public/business', (route) =>
+    route.fulfill({
+      json: {
+        contact: null,
+        services: [{ id: 'bath', name: 'Baño', price: 35, duration: 60, species: ['Perro'] }],
+      },
+    }),
+  );
+  const previous = {
+    id: 'previous',
+    petId: 'pet',
+    petName: 'Milo',
+    serviceId: 'bath',
+    serviceName: 'Baño',
+    startsAt: '2026-12-01T10:00:00',
+    price: 20,
+    duration: 30,
+    status: 'ATTENDED',
+    canCancel: false,
+  };
+  await page.route('**/api/auth/client/appointments', (route) =>
+    route.fulfill({
+      json: [
+        { ...previous, finalPrice: 23, recommendation: 'Cepillar el manto' },
+        { ...previous, id: 'other', petId: 'other', petName: 'Luna', status: 'ABSENT' },
+      ],
+    }),
+  );
+  await page.route('**/api/auth/client/appointments/quote?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('petId')).toBe('pet');
+    expect(params.get('serviceId')).toBe('bath');
+    return route.fulfill({
+      json: { price: 35, duration: 60, variantName: 'Manto largo', availableExtras: [] },
+    });
+  });
+  await page.route('**/api/auth/client/appointments/availability?*', (route) =>
+    route.fulfill({
+      json:
+        new URL(route.request().url()).searchParams.get('date') === '2027-01-12'
+          ? ['2027-01-12T12:30:00']
+          : [],
+    }),
+  );
+  await page.goto('/reservar?seccion=citas');
+  const history = page.getByRole('region', { name: 'Historial' });
+  await expect(history).toContainText('Cepillar el manto');
+  await expect(history).toContainText(/Precio final: 23/);
+  await history.getByLabel('Mascota').selectOption('pet');
+  await history.getByLabel('Estado').selectOption('ABSENT');
+  await expect(history).toContainText('No hay citas con estos filtros.');
+  await history.getByLabel('Estado').selectOption('ATTENDED');
+  await history.getByRole('button', { name: 'Volver a reservar' }).click();
+  await expect(page.getByRole('radio', { name: /Milo/ })).toBeChecked();
+  const next = page.getByRole('button', { name: 'Continuar' });
+  await next.click();
+  await expect(page.getByRole('radio', { name: 'Baño' })).toBeChecked();
+  await next.click();
+  await expect(
+    page.getByRole('region', { name: 'Tarifa y extras' }).getByRole('status'),
+  ).toContainText(/35.*60 min/);
+  await next.click();
+  await page.getByRole('button', { name: /martes, 12 de enero/ }).click();
+  await expect(page.getByRole('radio', { name: '12:30' })).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: '10:00' })).toHaveCount(0);
 });
 
 test('reserva por pasos y conserva las selecciones al volver atrás', async ({ page }) => {
@@ -425,6 +510,7 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await expect(page.getByText('Cita confirmada.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mis citas' })).toBeVisible();
   await expect(page.getByLabel('Mascota', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Aún no hay citas en tu historial.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Milo · Baño' })).toBeVisible();
   const bookingNav = page.getByRole('navigation', { name: 'Reservas' });
@@ -462,7 +548,8 @@ test('mantiene el perfil visible y bloquea sus funciones hasta verificar el corr
         name: 'Milo',
         species: 'Perro',
         weight: 6,
-        ageMonths: 24,
+        birthDate: '2022-01-01',
+        approximateBirth: false,
         breed: 'Mestizo',
         coat: 'No lo sé',
         notes: '',
@@ -505,8 +592,8 @@ test('mantiene el perfil visible y bloquea sus funciones hasta verificar el corr
   ).toBeVisible();
   await page.getByLabel('¿Cómo se llama?').fill('Milo');
   await page.getByLabel('Peso aproximado (kg)').fill('6');
-  await expect(page.getByLabel('Edad aproximada (meses)')).toHaveAttribute('required', '');
-  await page.getByLabel('Edad aproximada (meses)').fill('24');
+  await expect(page.getByLabel('Fecha de nacimiento')).toHaveAttribute('required', '');
+  await page.getByLabel('Fecha de nacimiento').fill('2022-01-01');
   await page.getByLabel('Raza', { exact: true }).fill('Mestizo');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verificar-correo\/pendiente$/);

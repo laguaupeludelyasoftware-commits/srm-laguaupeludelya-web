@@ -5,20 +5,25 @@ import { SelectField } from '../../components/SelectField';
 import { appointmentsUrl, ownerRequest } from './ManualBooking';
 
 export function RescheduleAppointment({
+  proposed,
+  revision,
   id,
   startsAt,
   today,
   onSaved,
 }: {
+  revision?: number;
+  proposed?: string;
   id: string;
   startsAt: string;
   today: string;
   onSaved: (day: string) => void;
 }) {
   const path = `${appointmentsUrl}/${encodeURIComponent(id)}/reschedule`;
-  const [open, setOpen] = useState(false);
-  const [date, setDate] = useState(startsAt.slice(0, 10));
-  const [newStart, setNewStart] = useState('');
+  const [open, setOpen] = useState(!!proposed);
+  const [date, setDate] = useState(proposed?.slice(0, 10) || startsAt.slice(0, 10));
+  const [newStart, setNewStart] = useState(proposed ?? '');
+  const [reason, setReason] = useState('');
   const slots = useQuery({
     queryKey: ['reschedule-slots', id, startsAt, date],
     enabled: open && date >= today,
@@ -34,7 +39,7 @@ export function RescheduleAppointment({
       await ownerRequest(path, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedStart: startsAt, startsAt: selection }),
+        body: JSON.stringify({ expectedStart: startsAt, startsAt: selection, reason, revision }),
       });
       return selection.slice(0, 10);
     },
@@ -96,8 +101,26 @@ export function RescheduleAppointment({
         {save.isError && (
           <Notice error>No se pudo reprogramar. Elige otro hueco o vuelve a abrir la cita.</Notice>
         )}
+        {newStart && (
+          <p>
+            De {startsAt.slice(0, 16).replace('T', ' ')} a {newStart.slice(0, 16).replace('T', ' ')}
+            . Se avisará al cliente.
+          </p>
+        )}
+        <label>
+          Motivo del cambio
+          <textarea
+            required
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
         <div className="dialog-actions">
-          <Button type="submit" disabled={!newStart || slots.isFetching}>
+          <Button
+            type="submit"
+            disabled={!slots.data?.includes(newStart) || !reason.trim() || slots.isFetching}
+          >
             Confirmar cambio
           </Button>
           <Button

@@ -104,10 +104,37 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
   await page.getByLabel('Teléfono').fill('600555444');
   await page.getByLabel('Número de WhatsApp').fill('600555445');
   await page.getByLabel('Usuario de Instagram').fill('pelu.lya');
+  await page.route('https://nominatim.openstreetmap.org/**', (route) =>
+    route.fulfill({ json: [{ display_name: 'Entrada del local', lat: '39.471', lon: '-6.37' }] }),
+  );
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
   await page.getByLabel('Ubicación en el mapa').fill('Entrada por la plaza');
+  await page.getByRole('button', { name: 'Buscar en el mapa' }).click();
+  await page.getByRole('button', { name: 'Entrada del local', exact: true }).first().click();
+  await expect(page.getByLabel('Ubicación en el mapa')).toHaveValue('39.471000, -6.370000');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar contacto' }).click();
+  await expect(page.getByLabel('Ubicación en el mapa')).toHaveValue(contact.address);
+  await page.getByLabel('Teléfono').fill('600555444');
+  await page.getByLabel('Número de WhatsApp').fill('600555445');
+  await page.getByLabel('Usuario de Instagram').fill('pelu.lya');
+  await page.route('https://nominatim.openstreetmap.org/**', (route) => route.abort());
+  const location = page.getByLabel('Ubicación en el mapa');
+  await location.fill('Entrada por la plaza');
+  await page.getByRole('button', { name: 'Buscar en el mapa' }).click();
+  await expect(page.getByText(/No se pudo buscar la dirección/)).toBeVisible();
+  await location.fill('39.471, -6.37');
+  await location.press('Enter');
+  await expect(location).toHaveValue('39.471000, -6.370000');
+  await page.locator('.leaflet-container').click({ position: { x: 85, y: 170 } });
+  await expect(location).not.toHaveValue('39.471000, -6.370000');
+  const destination = await location.inputValue();
+  await expect(page.locator('.business-pin')).toBeVisible();
   await page.getByRole('button', { name: 'Publicar contacto' }).click();
   await expect(page.getByText('Contacto publicado en la web.')).toBeVisible();
-  await expect(page.getByText('Destino del mapa: Entrada por la plaza')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Destino del mapa: ' + destination)).toBeVisible();
+  await expect(page.getByText(contact.address)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -128,10 +155,13 @@ test('protege la configuración y actualiza el contacto de la landing', async ({
     'href',
     'https://wa.me/34600555445',
   );
-  await expect(page.getByRole('link', { name: 'Abrir indicaciones' })).toHaveAttribute(
-    'href',
-    /destination=Entrada\+por\+la\+plaza/,
+  const directions = page.getByRole('link', { name: 'Abrir indicaciones' });
+  await expect(directions).toBeVisible();
+  const map = page.locator('iframe[src*="google.com/maps"]');
+  expect(new URL((await directions.getAttribute('href'))!).searchParams.get('destination')).toBe(
+    destination,
   );
+  expect(new URL((await map.getAttribute('src'))!).searchParams.get('q')).toBe(destination);
 });
 
 test('previsualiza un borrador de portada y lo publica cuando Nazaret lo decide', async ({
@@ -446,7 +476,8 @@ test('pagina, busca y elimina una ficha desde el directorio de clientes', async 
       rows: new Set(Array.from(nav.querySelectorAll('a'), (link) => link.offsetTop)).size,
       scrollable: nav.scrollWidth > nav.clientWidth,
     }));
-    expect(layout).toEqual({ rows: 1, scrollable: true });
+    expect(layout.rows).toBeGreaterThan(1);
+    expect(layout.scrollable).toBe(false);
   }
   const topPagination = page.getByRole('navigation', { name: 'Paginación de clientes superior' });
   const bottomPagination = page.getByRole('navigation', {

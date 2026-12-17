@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, MessageCircle } from 'lucide-react';
 import { Button, Notice } from '../../components/ui';
 
-type Preference = { phone: string; optedIn: boolean };
+type Preference = { phone: string; optedIn: boolean; appointmentNotices?: boolean };
 const path = '/api/auth/client/whatsapp-reminders';
 
 export function ReminderPreference({ token }: { token: string }) {
@@ -18,11 +18,14 @@ export function ReminderPreference({ token }: { token: string }) {
     },
   });
   const save = useMutation({
-    mutationFn: async (optedIn: boolean): Promise<Preference> => {
+    mutationFn: async ({
+      optedIn,
+      appointmentNotices,
+    }: Omit<Preference, 'phone'>): Promise<Preference> => {
       const response = await fetch(path, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ optedIn }),
+        body: JSON.stringify({ optedIn, appointmentNotices }),
       });
       if (response.status === 400)
         throw new Error('Pide a la peluquería que revise el teléfono de tu cuenta.');
@@ -69,9 +72,28 @@ export function ReminderPreference({ token }: { token: string }) {
               type="button"
               variant={current.optedIn ? 'outline' : 'default'}
               disabled={save.isPending}
-              onClick={() => save.mutate(!current.optedIn)}
+              onClick={() => save.mutate({ optedIn: !current.optedIn })}
             >
               {current.optedIn ? 'Desactivar avisos' : 'Aceptar y activar avisos'}
+            </Button>
+            <p>
+              Confirmaciones, cambios y cancelaciones por WhatsApp al +{current.phone}. Esta
+              autorización es independiente de los recordatorios.
+            </p>
+            <Button
+              type="button"
+              disabled={save.isPending}
+              variant="outline"
+              onClick={() =>
+                save.mutate({
+                  optedIn: current.optedIn,
+                  appointmentNotices: !current.appointmentNotices,
+                })
+              }
+            >
+              {current.appointmentNotices
+                ? 'Desactivar avisos de cambios'
+                : 'Aceptar avisos de cambios'}
             </Button>
           </div>
         ) : (

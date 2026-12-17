@@ -185,6 +185,8 @@ function ExceptionEditor({ initial }: { initial: DateSchedule }) {
       setFeedback({ message: restore ? 'Horario semanal recuperado.' : 'Excepción guardada.' });
       await Promise.all([
         client.invalidateQueries({ queryKey: listKey, exact: true }),
+        client.invalidateQueries({ queryKey: ['owner-agenda'] }),
+        client.invalidateQueries({ queryKey: ['reschedule-slots'] }),
         client.invalidateQueries({ queryKey: ['owner-availability'] }),
         client.invalidateQueries({ queryKey: ['online-booking-slots'] }),
       ]);

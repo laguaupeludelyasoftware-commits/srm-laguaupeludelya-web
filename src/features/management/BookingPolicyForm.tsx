@@ -8,8 +8,9 @@ import { appointmentsUrl, ownerRequest } from './ManualBooking';
 type BookingPolicy = {
   cancellationHours: number;
   startIntervalMinutes?: number;
-  morningLastStart?: string | null;
-  afternoonLastStart?: string | null;
+  preparationMinutes: number;
+  minimumHours: number;
+  maximumDays: number;
 };
 
 export function BookingPolicyForm() {
@@ -31,8 +32,13 @@ export function BookingPolicyForm() {
     const data = new FormData(event.currentTarget);
     const cancellationHours = Number(data.get('hours'));
     const startIntervalMinutes = Number(data.get('startInterval'));
-    const morningLastStart = String(data.get('morningLastStart'));
-    const afternoonLastStart = String(data.get('afternoonLastStart'));
+    const preparationMinutes = Number(data.get('preparationMinutes'));
+    const minimumHours = Number(data.get('minimumHours'));
+    const maximumDays = Number(data.get('maximumDays'));
+    if (minimumHours >= maximumDays * 24) {
+      setError(true);
+      return;
+    }
     setError(false);
     setSaved(false);
     setSaving(true);
@@ -43,14 +49,15 @@ export function BookingPolicyForm() {
         body: JSON.stringify({
           cancellationHours,
           startIntervalMinutes,
-          morningLastStart,
-          afternoonLastStart,
+          preparationMinutes,
+          minimumHours,
+          maximumDays,
         }),
       });
       await Promise.all([
         policy.refetch(),
-        ...['owner-availability', 'online-booking-slots', 'reschedule-slots'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
+        ...['owner-agenda', 'owner-availability', 'online-booking-slots', 'reschedule-slots'].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ]);
       setEditing(false);
@@ -77,21 +84,17 @@ export function BookingPolicyForm() {
               <dd>{policy.data.cancellationHours} h antes</dd>
             </div>
             <div>
-              <dt>Inicios online</dt>
-              <dd>A las :00 y :30</dd>
+              <dt>Inicios en web y gestión</dt>
+              <dd>Cada {policy.data.startIntervalMinutes ?? 15} min</dd>
             </div>
             <div>
-              <dt>Intervalo en gestión</dt>
-              <dd>{policy.data.startIntervalMinutes ?? 15} min</dd>
+              <dt>Preparación entre citas</dt>
+              <dd>{policy.data.preparationMinutes ?? 0} min</dd>
             </div>
             <div>
-              <dt>Último inicio en gestión</dt>
+              <dt>Antelación</dt>
               <dd>
-                {policy.data.morningLastStart || policy.data.afternoonLastStart
-                  ? [policy.data.morningLastStart, policy.data.afternoonLastStart]
-                      .filter(Boolean)
-                      .join(' / ')
-                  : 'Sin límite adicional'}
+                Desde {policy.data.minimumHours ?? 2} h hasta {policy.data.maximumDays ?? 60} días
               </dd>
             </div>
           </dl>
@@ -140,7 +143,8 @@ export function BookingPolicyForm() {
               />
             </Field>
             <p>
-              Las reservas online empiezan en punto o y media y pueden terminar justo al cierre.
+              La última hora depende de la duración completa. Si cerramos a las 14:00, a las 12:30
+              cabe un servicio de 90 minutos, pero uno de dos horas ya no cabe.
             </p>
             <Field label="Intervalo entre horas de inicio (minutos)" htmlFor="start-interval">
               <input
@@ -154,45 +158,53 @@ export function BookingPolicyForm() {
                 defaultValue={policy.data.startIntervalMinutes ?? 15}
               />
               <small>
-                En las citas gestionadas desde el panel, se cuenta desde la apertura de cada tramo.
+                Desde la apertura de cada turno. Con 15 minutos y apertura a las 9:00 se ofrecen
+                9:00, 9:15, 9:30… en la web y en gestión.
               </small>
             </Field>
-            <fieldset className="form-stack">
-              <legend>Hora de la última cita</legend>
-              <p>
-                Limita la hora de inicio de las citas gestionadas desde el panel. Deja un campo
-                vacío para quitar su límite.
-              </p>
-              <Field
-                label="Última cita de la mañana"
-                htmlFor="morning-last-start"
-                hint="Para citas que empiezan antes de las 15:00."
-              >
-                <input
-                  id="morning-last-start"
-                  name="morningLastStart"
-                  type="time"
-                  max="14:59"
-                  key={policy.data.morningLastStart}
-                  defaultValue={policy.data.morningLastStart ?? ''}
-                />
-              </Field>
-              <Field
-                label="Última cita de la tarde"
-                htmlFor="afternoon-last-start"
-                hint="Para citas que empiezan a partir de las 15:00."
-              >
-                <input
-                  id="afternoon-last-start"
-                  name="afternoonLastStart"
-                  type="time"
-                  min="15:00"
-                  key={policy.data.afternoonLastStart}
-                  defaultValue={policy.data.afternoonLastStart ?? ''}
-                />
-              </Field>
-            </fieldset>
-            {error && <Notice error>No se pudo guardar la política de reservas.</Notice>}
+            <Field label="Preparación entre citas (minutos)" htmlFor="preparationMinutes">
+              <input
+                id="preparationMinutes"
+                name="preparationMinutes"
+                type="number"
+                min={0}
+                max={240}
+                required
+                defaultValue={policy.data.preparationMinutes ?? 0}
+              />
+              <small>
+                Si terminas a las 10:20 y necesitas 5 minutos, podrás empezar a las 10:25.
+              </small>
+            </Field>
+            <Field label="Antelación mínima (horas)" htmlFor="minimumHours">
+              <input
+                id="minimumHours"
+                name="minimumHours"
+                type="number"
+                min={0}
+                max={720}
+                required
+                defaultValue={policy.data.minimumHours ?? 2}
+              />
+              <small>Con 2 horas, a las 9:00 puedes reservar desde las 11:00 de hoy.</small>
+            </Field>
+            <Field label="Antelación máxima (días)" htmlFor="maximumDays">
+              <input
+                id="maximumDays"
+                name="maximumDays"
+                type="number"
+                min={1}
+                max={365}
+                required
+                defaultValue={policy.data.maximumDays ?? 60}
+              />
+              <small>Con 60 días puedes reservar hasta dentro de 60 días a esta misma hora.</small>
+            </Field>
+            {error && (
+              <Notice error>
+                No se pudo guardar. Comprueba que la antelación mínima sea menor que la máxima.
+              </Notice>
+            )}
             <Button type="submit" disabled={saving}>
               Guardar política de reservas
             </Button>
