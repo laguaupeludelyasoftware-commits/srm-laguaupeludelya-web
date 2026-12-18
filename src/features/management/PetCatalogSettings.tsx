@@ -29,7 +29,7 @@ export function PetCatalogSettings({ onClose }: { onClose: () => void }) {
       busy={save.isPending}
       description="Define las opciones de cada especie. Las fichas y tarifas guardadas conservan sus valores."
     >
-      <label>
+      <label className="pet-species">
         Especie del catálogo
         <select
           value={species}
@@ -48,7 +48,7 @@ export function PetCatalogSettings({ onClose }: { onClose: () => void }) {
       ) : options.data ? (
         <form
           key={species}
-          className="form-stack"
+          className="pet-settings"
           onChange={() => {
             if (!save.isPending) save.reset();
           }}
@@ -77,65 +77,72 @@ export function PetCatalogSettings({ onClose }: { onClose: () => void }) {
             });
           }}
         >
-          <fieldset disabled={save.isPending} className="form-stack">
-            <legend>Peso admitido en kilos</legend>
-            <div className="form-grid">
-              <label>
-                Peso mínimo
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="150"
-                  required
-                  name="minWeight"
-                  defaultValue={options.data.minWeight}
-                />
-              </label>
-              <label>
-                Peso máximo
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="150"
-                  required
-                  name="maxWeight"
-                  defaultValue={options.data.maxWeight}
-                />
-              </label>
-              <label>
-                Incremento
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="150"
-                  required
-                  name="step"
-                  defaultValue={options.data.step}
-                />
-              </label>
-            </div>
-            <small>
-              El incremento se suma al mínimo hasta llegar al máximo. Por ejemplo, de 1 a 10 kg en
-              pasos de 0,5 kg.
-            </small>
-            <label>
-              Mantos disponibles
+          <fieldset disabled={save.isPending} className="pet-settings-grid">
+            <section>
+              <h3>Peso admitido en kilos</h3>
+              <div className="form-grid">
+                <label>
+                  Peso mínimo
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max="150"
+                    required
+                    name="minWeight"
+                    defaultValue={options.data.minWeight}
+                  />
+                </label>
+                <label>
+                  Peso máximo
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max="150"
+                    required
+                    name="maxWeight"
+                    defaultValue={options.data.maxWeight}
+                  />
+                </label>
+                <label>
+                  Incremento
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max="150"
+                    required
+                    name="step"
+                    defaultValue={options.data.step}
+                  />
+                </label>
+              </div>
+              <small>
+                El incremento se suma al mínimo hasta llegar al máximo. Por ejemplo, de 1 a 10 kg en
+                pasos de 0,5 kg.
+              </small>
+            </section>
+            <section>
+              <h3>
+                <label htmlFor="pet-coats">Mantos disponibles</label>
+              </h3>
               <textarea
+                id="pet-coats"
                 name="coats"
                 required
-                rows={8}
+                rows={5}
                 defaultValue={options.data.coats.join('\n')}
               />
-            </label>
-            <small>
-              Un manto por línea, hasta 20 caracteres por nombre. Cambiar un nombre retira la opción
-              anterior y crea una nueva. Revisa las tarifas antes de hacerlo.
-            </small>
-            <Button type="submit">Guardar mantos y pesos</Button>
+              <small>
+                Un manto por línea, hasta 20 caracteres por nombre. Cambiar un nombre retira la
+                opción anterior y crea una nueva. Revisa las tarifas antes de hacerlo.
+              </small>
+            </section>
           </fieldset>
+          <Button disabled={save.isPending} type="submit">
+            Guardar mantos y pesos
+          </Button>
           {save.isError && (
             <Notice error>
               Comprueba el intervalo de peso y que haya entre 1 y 60 mantos sin repetir.
