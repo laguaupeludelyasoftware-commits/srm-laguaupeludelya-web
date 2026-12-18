@@ -111,7 +111,14 @@ test('crea una ficha presencial y reserva para su mascota sin salir de la agenda
   expect(await birth.evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(false);
   await birth.fill('2022-01-01');
   await page.getByLabel('Fecha aproximada').check();
-  await page.getByLabel('Raza', { exact: true }).fill('poodle');
+  const breedInput = page.getByLabel('Raza', { exact: true });
+  await breedInput.fill('Raza inventada');
+  await breedInput.blur();
+  await expect(breedInput).toHaveJSProperty(
+    'validationMessage',
+    'Selecciona una raza de la lista.',
+  );
+  await breedInput.fill('poodle');
   await page.getByRole('option', { name: 'Caniche' }).click();
   await page.getByLabel('Variedad').selectOption('toy');
   await page.route('**/api/public/breeds/Gato?*', (route) => route.abort());

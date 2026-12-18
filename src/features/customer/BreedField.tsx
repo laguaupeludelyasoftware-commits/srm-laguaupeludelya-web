@@ -58,6 +58,8 @@ export function BreedField({
   const selected = all.find((o) => o.name === value);
   const text = normalize(value);
   const special = ['Mestizo', 'Otra raza', 'Desconocida'];
+  const invalid =
+    !!value && !selected && !special.includes(value) && !(breedId && value === initial);
   const choices = Array.from(
     new Set([
       ...special.filter((n) => normalize(n).includes(text)),
@@ -80,10 +82,14 @@ export function BreedField({
         hint={
           tariff
             ? 'En blanco se aplica a cualquier raza.'
-            : 'Busca por raza o alias. Si no aparece, puedes escribirla.'
+            : 'Busca por nombre o alias y elige una raza de la lista.'
         }
       >
         <input
+          ref={(input) => {
+            input?.setCustomValidity(invalid ? 'Selecciona una raza de la lista.' : '');
+          }}
+          aria-invalid={invalid && !show}
           id={id}
           name={sample ? 'sampleBreed' : 'breed'}
           role="combobox"
@@ -140,8 +146,9 @@ export function BreedField({
         </div>
         {show && results.some((r) => r.isPending) && <small role="status">Cargando razas…</small>}
         {show && !choices.length && results.every((r) => r.isSuccess) && (
-          <small role="status">Sin coincidencias. Puedes conservar el nombre escrito.</small>
+          <small role="status">Sin coincidencias. Prueba con otro nombre.</small>
         )}
+        {!show && invalid && <small role="alert">Selecciona una raza de la lista.</small>}
         {results.some((r) => r.isError) && (
           <small>
             No se pudo cargar el catálogo.{' '}
