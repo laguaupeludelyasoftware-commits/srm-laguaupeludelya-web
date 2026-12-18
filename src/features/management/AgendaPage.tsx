@@ -693,9 +693,7 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
                                   setPicked(stamp);
                                   setBooking(true);
                                 }}
-                              >
-                                <span>+ {stamp.slice(11, 16)}</span>
-                              </button>
+                              />
                             );
                           })}
                           {schedule.blocks.map((p) => (

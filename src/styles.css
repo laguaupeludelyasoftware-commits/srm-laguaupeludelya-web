@@ -5739,15 +5739,12 @@ td > small {
 .agenda-slot {
   cursor: pointer;
   background: transparent;
-  color: transparent;
   padding: 0;
   border-bottom: 1px dashed #41674d1a;
-  font-size: 0.78rem;
 }
 .agenda-slot:hover,
 .agenda-slot:focus-visible {
   background: #d2ead7;
-  color: #164527;
   box-shadow: inset 3px 0 #34724b;
   z-index: 2;
 }
@@ -5757,12 +5754,6 @@ td > small {
   color: white;
   font-size: 0.72rem;
   cursor: pointer;
-}
-@media (hover: none) {
-  .agenda-slot {
-    color: #42664d;
-    font-size: 0.68rem;
-  }
 }
 
 .business-pin {

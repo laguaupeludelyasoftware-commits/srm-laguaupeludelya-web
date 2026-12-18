@@ -65,6 +65,7 @@ test('recuerda la gestión y abre un hueco libre sin invadir el descanso', async
   await next.goto('/gestion');
   const slot = next.getByRole('button', { name: /Añadir cita .*12:30/ });
   await expect(slot).toBeVisible();
+  await expect(slot).toBeEmpty();
   await expect(next.locator('.active-shift')).toHaveCount(2);
   await expect(next.getByRole('button', { name: /Añadir cita .*15:00/ })).toHaveCount(0);
   await next.getByRole('button', { name: 'Bloquear franja' }).click();
