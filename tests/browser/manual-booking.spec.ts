@@ -319,6 +319,11 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   );
   let saved: object | undefined;
   await page.route('**/api/management/services/bath/variants/variant', (route) => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON();
+      expect(saved).toMatchObject({ coats: ['Largo'], breeds: [{ breed: 'Mestizo' }], price: 35 });
+      return route.fulfill({ status: 204 });
+    }
     expect(route.request().method()).toBe('DELETE');
     saved = undefined;
     return route.fulfill({ status: 204 });
@@ -331,7 +336,8 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
         maxWeight: 25,
         price: 30,
         priceMax: 38,
-        coat: 'Largo',
+        coats: ['Largo', 'Rizado'],
+        breeds: [{ breed: 'Caniche', varietyId: 'toy' }, { breed: 'Mestizo' }],
         duration: 60,
         active: false,
       });
@@ -355,9 +361,11 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cargar ejemplo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Nueva tarifa' }).click();
-  const coat = page.getByRole('combobox', { name: 'Tipo de manto' });
+  const coat = page.locator('.tariff-coats summary');
   await coat.click();
-  await page.getByRole('option', { name: 'Largo', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Largo', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Rizado', exact: true }).check();
+  await coat.click();
   await expect(page.getByLabel('Publicar tarifa')).not.toBeChecked();
   expect(saved).toBeUndefined();
   await page.getByLabel('Nombre de la tarifa').fill('Tramo largo');
@@ -369,12 +377,11 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   await page.route('**/api/management/services/bath/variants/simulate', (route) => {
     const body = route.request().postDataJSON();
     expect(body.online).toBe(true);
-    expect(body.drafts.map((rule: { breed: string }) => rule.breed)).toEqual([
-      'Caniche',
-      'Mestizo',
-    ]);
-    expect(body.drafts[1].priority).toBe(11);
-    expect(body.drafts[0]).toMatchObject({ breedId: 'poodle', varietyId: 'toy' });
+    expect(body.draft).toMatchObject({
+      priority: 10,
+      coats: ['Largo', 'Rizado'],
+      breeds: [{ breed: 'Caniche', breedId: 'poodle', varietyId: 'toy' }, { breed: 'Mestizo' }],
+    });
     return route.fulfill({
       json: {
         published: null,
@@ -390,12 +397,18 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
       },
     });
   });
-  await page.getByRole('button', { name: 'Añadir otra raza' }).click();
+
   const breed = page.getByRole('combobox', { name: 'Raza', exact: true });
   await breed.first().fill('Caniche');
   await page.getByRole('option', { name: 'Caniche', exact: true }).click();
   await page.getByRole('combobox', { name: 'Variedad', exact: true }).selectOption('toy');
-  await breed.last().fill('Mestizo');
+  await page.getByRole('button', { name: 'Añadir raza', exact: true }).click();
+  await breed.fill('Caniche');
+  await page.getByRole('option', { name: 'Caniche', exact: true }).click();
+  await page.getByRole('button', { name: 'Añadir raza', exact: true }).click();
+  await expect(page.getByText(/Esta raza o variedad ya está incluida/)).toBeVisible();
+  await breed.fill('Mestizo');
+  await expect(page.getByText(/Esta raza o variedad ya está incluida/)).toHaveCount(0);
   await page.getByText('Simular antes de publicar').click();
   await page.getByLabel('Canal de reserva').selectOption('online');
   await page.getByLabel('Manto de prueba').selectOption('Largo');
@@ -409,13 +422,18 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   expect(saved).toBeUndefined();
   await page.getByLabel('Peso de prueba (kg)').fill('25');
   await expect(page.getByText(/Con el borrador:/)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Quitar última raza' }).click();
-  await breed.first().clear();
+
   await page.getByText('Simular antes de publicar').click();
   await page.getByRole('button', { name: 'Guardar tarifa' }).click();
   await expect(page.getByText('Tramo largo')).toBeVisible();
   await expect(page.getByText(/Prioridad 10/)).toBeVisible();
   await expect(page.getByText('Desactivada')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar Tramo largo' }).click();
+  await page.getByRole('button', { name: /Quitar Caniche/ }).click();
+  await coat.click();
+  await page.getByRole('checkbox', { name: 'Rizado', exact: true }).uncheck();
+  await page.getByLabel('Precio (€)', { exact: true }).fill('35');
+  await page.getByRole('button', { name: 'Guardar tarifa' }).click();
   const search = page.getByRole('searchbox', { name: 'Buscar tarifas' });
   await search.fill('sin resultados');
   await expect(page.getByText('No hay tarifas que coincidan con la búsqueda.')).toBeVisible();

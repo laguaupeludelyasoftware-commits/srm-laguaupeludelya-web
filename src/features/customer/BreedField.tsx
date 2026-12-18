@@ -81,7 +81,7 @@ export function BreedField({
         htmlFor={id}
         hint={
           tariff
-            ? 'En blanco se aplica a cualquier raza.'
+            ? 'Elige una raza y, si procede, su variedad. La última selección también se guarda.'
             : 'Busca por nombre o alias y elige una raza de la lista.'
         }
       >

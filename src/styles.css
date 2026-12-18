@@ -5878,3 +5878,80 @@ td > small {
     grid-template-columns: 1.1fr 1fr;
   }
 }
+
+.tariff-coats,
+.tariff-breeds {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.tariff-coats details {
+  background: white;
+  border: 1px solid #cdd3c6;
+  border-radius: 12px;
+}
+.tariff-coats summary {
+  padding: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tariff-coats details div {
+  padding: 0 12px 10px;
+  max-height: 16rem;
+  overflow: auto;
+}
+.tariff-coats label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.tariff-coats input {
+  accent-color: var(--green);
+  width: 18px;
+  height: 18px;
+}
+.tariff-coats button {
+  color: var(--green-dark);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tariff-breeds {
+  grid-column: 1/-1;
+  background: var(--cream);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.tariff-breeds p {
+  font-size: 0.9rem;
+  color: #586352;
+}
+.tariff-tags,
+.tariff-breed-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.tariff-tags button {
+  padding: 7px 14px;
+  border-radius: 24px;
+  color: var(--green-dark);
+  background: #e2ebdf;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tariff-tags button:hover {
+  background: #d4e4cf;
+}
+.tariff-tags span {
+  margin-left: 6px;
+  font-weight: 700;
+}
+.tariff-breed-entry > div {
+  flex: 1 1 270px;
+  min-width: 0;
+}

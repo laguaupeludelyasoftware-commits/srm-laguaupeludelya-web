@@ -12,13 +12,21 @@ import { defaults, usePetOptions } from '../customer/petOptions';
 import { WeightInput } from '../customer/WeightInput';
 import { ownerRequest } from './ManualBooking';
 
-type Rule = {
-  name: string;
-  species: string | null;
-  breed: string | null;
+type BreedChoice = {
+  breed: string;
   breedId?: string | null;
   varietyId?: string | null;
-  coat: string | null;
+  varietyName?: string | null;
+};
+type Rule = {
+  breeds?: BreedChoice[];
+  coats?: string[];
+  name: string;
+  species: string | null;
+  breed?: string | null;
+  breedId?: string | null;
+  varietyId?: string | null;
+  coat?: string | null;
   minWeight: number | null;
   maxWeight: number | null;
   priority: number;
@@ -93,6 +101,37 @@ function weightLabel({ minWeight, maxWeight }: Rule) {
   return `De ${format(minWeight)} a menos de ${format(maxWeight)} kg`;
 }
 
+function breedChoices(rule: Rule, varietyName?: string): BreedChoice[] {
+  return (
+    rule.breeds ??
+    (rule.breed
+      ? [{ breed: rule.breed, breedId: rule.breedId, varietyId: rule.varietyId, varietyName }]
+      : [])
+  );
+}
+
+function coatChoices(rule: Rule) {
+  return rule.coats ?? (rule.coat ? [rule.coat] : []);
+}
+
+function breedLabel(b: BreedChoice) {
+  return [b.breed, b.varietyName].filter(Boolean).join(' · ');
+}
+
+function pendingBreed(form: HTMLFormElement): BreedChoice | undefined {
+  const data = new FormData(form);
+  const breed = String(data.get('breed') ?? '').trim();
+  if (!breed) return;
+  const varietyId = String(data.get('varietyId') ?? '') || null;
+  const select = form.querySelector<HTMLSelectElement>('select[name="varietyId"]');
+  return {
+    breed,
+    breedId: String(data.get('breedId') ?? '') || null,
+    varietyId,
+    varietyName: varietyId ? select?.selectedOptions[0]?.text : null,
+  };
+}
+
 export function CatalogVariants({
   service,
   onClose,
@@ -107,7 +146,30 @@ export function CatalogVariants({
 }) {
   const path = `/api/management/services/${encodeURIComponent(service.id)}/variants`;
   const cache = useQueryClient();
-  const [count, setCount] = useState(1);
+  const [selectedBreeds, setBreeds] = useState<BreedChoice[]>([]);
+  const [coats, setCoats] = useState<string[]>([]);
+  const [breedKey, setBreedKey] = useState(0);
+  const [breedError, setBreedError] = useState('');
+  function resetConditions(variant?: Variant) {
+    setBreeds(variant ? breedChoices(variant.rule, variant.varietyName) : []);
+    setCoats(variant ? coatChoices(variant.rule) : []);
+    setBreedError('');
+    setBreedKey((key) => key + 1);
+    simulate.reset();
+  }
+  function checkBreed(b: BreedChoice) {
+    const duplicate = selectedBreeds.some(
+      (old) =>
+        (old.breedId && b.breedId ? old.breedId === b.breedId : old.breed === b.breed) &&
+        (!old.varietyId || !b.varietyId || old.varietyId === b.varietyId),
+    );
+    setBreedError(
+      duplicate
+        ? 'Esta raza o variedad ya está incluida. Quita la selección anterior para cambiarla.'
+        : '',
+    );
+    return !duplicate;
+  }
   const [online, setOnline] = useState(false);
   const [sampleSpecies, setSampleSpecies] = useState(service.species[0]);
   const [sampleExtras, setSampleExtras] = useState<Simulation['extras']>([]);
@@ -145,21 +207,20 @@ export function CatalogVariants({
   const limits = actual === 'Gato' ? cat : actual === 'Perro' ? dog : defaults;
   const availableCoats =
     actual === 'any' ? dog.coats.filter((c) => cat.coats.includes(c)) : limits.coats;
-  const coatOptions =
-    initial?.coat &&
-    species === (initial.species ?? 'any') &&
-    !availableCoats.includes(initial.coat)
-      ? [initial.coat, ...availableCoats]
-      : availableCoats;
+  const coatOptions = Array.from(
+    new Set([
+      ...availableCoats,
+      ...(initial && species === (initial.species ?? 'any') ? coatChoices(initial) : []),
+    ]),
+  );
   const terms = normalizeManagementSearch(search.trim()).split(/\s+/).filter(Boolean);
   const visible = variants.data?.filter(({ rule, varietyName }) => {
     const text = normalizeManagementSearch(
       [
         rule.name,
         rule.species,
-        rule.breed,
-        varietyName,
-        rule.coat,
+        ...breedChoices(rule, varietyName).map(breedLabel),
+        ...coatChoices(rule),
         weightLabel(rule),
         rule.active ? 'Publicada' : 'Desactivada',
       ].join(' '),
@@ -180,15 +241,7 @@ export function CatalogVariants({
     },
   });
   const save = useMutation({
-    mutationFn: async (rule: Rule | Rule[]) => {
-      if (Array.isArray(rule)) {
-        await ownerRequest(path + '/batch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(rule),
-        });
-        return;
-      }
+    mutationFn: async (rule: Rule) => {
       await ownerRequest(current ? `${path}/${encodeURIComponent(current.id)}` : path, {
         method: current ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -209,7 +262,6 @@ export function CatalogVariants({
     setSampleExtras([]);
     setSampleSpecies(service.species[0]);
     setOnline(false);
-    setCount(1);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -218,11 +270,14 @@ export function CatalogVariants({
     const optionalText = (name: string) => String(data.get(name) ?? '').trim() || null;
     const optionalNumber = (name: string) =>
       optionalText(name) === null ? null : Number(data.get(name));
+    const pending = pendingBreed(event.currentTarget);
+    if (pending && !checkBreed(pending)) return;
+    const breeds = pending ? [...selectedBreeds, pending] : selectedBreeds;
     const rule: Rule = {
       name: String(data.get('name')).trim(),
       species: data.get('species') === 'any' ? null : optionalText('species'),
-      breed: optionalText('breed'),
-      coat: data.get('coat') === 'any' ? null : optionalText('coat'),
+      breeds,
+      coats,
       minWeight: optionalNumber('minWeight'),
       maxWeight: optionalNumber('maxWeight'),
       priority: Number(data.get('priority')),
@@ -231,28 +286,15 @@ export function CatalogVariants({
       duration: service.maintenanceBaseId ? (initial?.duration ?? 1) : Number(data.get('duration')),
       active: data.has('active'),
     };
-    const ids = data.getAll('breedId');
-    const varieties = data.getAll('varietyId');
-    const breeds = data
-      .getAll('breed')
-      .map((value, index) => ({
-        breed: String(value).trim(),
-        breedId: String(ids[index] ?? '') || null,
-        varietyId: String(varieties[index] ?? '') || null,
-      }))
-      .filter((entry) => entry.breed);
-    const rules = breeds.length
-      ? breeds.map((entry, i) => ({ ...rule, ...entry, priority: rule.priority + i }))
-      : [rule];
     if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'simulate') {
       const sampleBreed = optionalText('sampleBreed');
-      const drafts = rules.map((r) => ({ ...r, active: true }));
+
       setWithKnots(data.has('sampleKnots'));
       setMinutes(optionalNumber('sampleMinutes'));
       simulate.mutate(
         {
           editingId: current?.id,
-          ...(drafts.length > 1 ? { drafts } : { draft: drafts[0] }),
+          draft: { ...rule, active: true },
           online,
           lastVisit: optionalText('lastVisit'),
           visitDate: optionalText('visitDate'),
@@ -270,7 +312,7 @@ export function CatalogVariants({
       );
       return;
     }
-    save.mutate(rules.length === 1 ? rules[0] : rules);
+    save.mutate(rule);
   }
 
   return (
@@ -299,6 +341,7 @@ export function CatalogVariants({
                 setDeletedName('');
                 resetSample();
                 setSpecies('any');
+                resetConditions();
                 setEditing('new');
               }}
             >
@@ -336,9 +379,8 @@ export function CatalogVariants({
                   <p className="muted">
                     {[
                       variant.rule.species,
-                      variant.rule.breed,
-                      variant.varietyName,
-                      variant.rule.coat,
+                      breedChoices(variant.rule, variant.varietyName).map(breedLabel).join(', '),
+                      coatChoices(variant.rule).join(', '),
                       weightLabel(variant.rule),
                     ]
                       .filter(Boolean)
@@ -366,6 +408,7 @@ export function CatalogVariants({
                       save.reset();
                       resetSample();
                       setSpecies(variant.rule.species ?? 'any');
+                      resetConditions(variant);
                       setEditing(variant);
                     }}
                   >
@@ -392,7 +435,11 @@ export function CatalogVariants({
       ) : (
         <form
           className="form-stack"
-          onChange={() => simulate.reset()}
+          onChange={(event) => {
+            if (event.target instanceof HTMLInputElement && event.target.name === 'breed')
+              setBreedError('');
+            simulate.reset();
+          }}
           onSubmit={submit}
           key={current?.id ?? String(editing)}
         >
@@ -406,10 +453,19 @@ export function CatalogVariants({
             />
           </Field>
           <div className="form-grid">
-            <Field label="Especie" htmlFor="variant-species">
+            <Field
+              label="Especie"
+              htmlFor="variant-species"
+              hint="Al cambiar de especie se vacían las selecciones de razas y mantos."
+            >
               <SelectField
                 id="variant-species"
-                onValueChange={setSpecies}
+                onValueChange={(value) => {
+                  if (value !== species) {
+                    setSpecies(value);
+                    resetConditions();
+                  }
+                }}
                 name="species"
                 defaultValue={initial?.species ?? 'any'}
                 options={[
@@ -418,79 +474,116 @@ export function CatalogVariants({
                 ]}
               />
             </Field>
-            <Field label="Tipo de manto" htmlFor="variant-coat">
-              <SelectField
-                key={species + coatOptions.join('|')}
-                id="variant-coat"
-                name="coat"
-                defaultValue={
-                  species === (initial?.species ?? 'any') ? (initial?.coat ?? 'any') : 'any'
-                }
-                options={[
-                  { value: 'any', label: 'Cualquiera' },
-                  ...coatOptions.map((coat) => ({ value: coat, label: coat })),
-                ]}
-              />
-            </Field>
-            <BreedField
-              key={species}
-              onSelect={simulate.reset}
-              tariff
-              species={species === 'any' ? service.species : [species]}
-              initial={species === (initial?.species ?? 'any') ? (initial?.breed ?? '') : ''}
-              breedId={
-                species === (initial?.species ?? 'any')
-                  ? (initial?.breedId ?? undefined)
-                  : undefined
-              }
-              varietyId={
-                species === (initial?.species ?? 'any')
-                  ? (initial?.varietyId ?? undefined)
-                  : undefined
-              }
-            />
-            {!current && (
-              <div className="form-stack">
-                {Array.from({ length: count - 1 }, (_, i) => (
-                  <BreedField
-                    key={species + '-' + i}
-                    onSelect={simulate.reset}
-                    tariff
-                    species={species === 'any' ? service.species : [species]}
-                  />
-                ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={count >= 50}
-                  onClick={() => {
-                    simulate.reset();
-                    setCount(count + 1);
-                  }}
+            <div className="tariff-coats">
+              <strong>Tipos de manto</strong>
+              <details>
+                <summary
+                  aria-label={
+                    coats.length
+                      ? 'Tipos de manto: ' + coats.join(', ')
+                      : 'Tipos de manto: cualquier manto'
+                  }
                 >
-                  Añadir otra raza
-                </Button>
-                {count > 1 && (
-                  <>
-                    <small>
-                      Se crea una tarifa por raza, con prioridades consecutivas desde la indicada.
-                      Los campos vacíos se ignoran.
-                    </small>
-                    <Button
+                  {coats.length ? coats.join(', ') : 'Cualquier manto'}
+                </summary>
+                <div>
+                  {coatOptions.map((c) => (
+                    <label key={c}>
+                      <input
+                        type="checkbox"
+                        checked={coats.includes(c)}
+                        onChange={(event) =>
+                          setCoats(
+                            event.target.checked
+                              ? [...coats, c]
+                              : coats.filter((item) => item !== c),
+                          )
+                        }
+                      />
+                      {c}
+                      {!availableCoats.includes(c) && ' (retirado)'}
+                    </label>
+                  ))}
+                  {coats.length > 0 && (
+                    <button
                       type="button"
-                      variant="outline"
                       onClick={() => {
+                        setCoats([]);
                         simulate.reset();
-                        setCount(count - 1);
                       }}
                     >
-                      Quitar última raza
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
-            <Field label="Prioridad" htmlFor="variant-priority">
+                      Quitar todos los mantos
+                    </button>
+                  )}
+                </div>
+              </details>
+            </div>
+            <section className="tariff-breeds">
+              <strong>Razas y variedades</strong>
+              <p>
+                La tarifa cubre cualquier combinación de las razas y los mantos elegidos. Deja una
+                lista vacía para admitir todas sus opciones.
+              </p>
+              {selectedBreeds.length > 0 && (
+                <div className="tariff-tags">
+                  {selectedBreeds.map((b, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      aria-label={'Quitar ' + breedLabel(b)}
+                      onClick={() => {
+                        setBreeds(selectedBreeds.filter((_, index) => index !== i));
+                        setBreedError('');
+                        simulate.reset();
+                      }}
+                    >
+                      {breedLabel(b)} <span aria-hidden="true">×</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {selectedBreeds.length < 50 ? (
+                <div className="tariff-breed-entry">
+                  <BreedField
+                    key={breedKey}
+                    tariff
+                    species={species === 'any' ? service.species : [species]}
+                    onSelect={() => {
+                      simulate.reset();
+                      setBreedError('');
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={(event) => {
+                      const form = event.currentTarget.form!;
+                      const input = form.querySelector<HTMLInputElement>('input[name="breed"]')!;
+                      if (!input.reportValidity()) return;
+                      const b = pendingBreed(form);
+                      if (!b) {
+                        input.focus();
+                        return;
+                      }
+                      if (!checkBreed(b)) return;
+                      setBreeds([...selectedBreeds, b]);
+                      setBreedKey((key) => key + 1);
+                      simulate.reset();
+                    }}
+                  >
+                    Añadir raza
+                  </Button>
+                </div>
+              ) : (
+                <p>Has seleccionado el máximo de 50 razas o variedades.</p>
+              )}
+              {breedError && <Notice error>{breedError}</Notice>}
+            </section>
+            <Field
+              label="Prioridad"
+              htmlFor="variant-priority"
+              hint="Primero se compara la variedad, luego la raza y después el manto. Una opción concreta tiene preferencia sobre un grupo. En caso de empate gana la prioridad más alta."
+            >
               <input
                 id="variant-priority"
                 name="priority"
