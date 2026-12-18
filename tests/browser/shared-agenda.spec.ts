@@ -58,7 +58,7 @@ test('recuerda la gestión y abre un hueco libre sin invadir el descanso', async
   await page.goto('/acceso-gestion');
   await page.getByLabel('Usuario').fill('nazaret');
   await page.getByLabel('Contraseña').fill('test-password');
-  await page.getByLabel(/Recordar este navegador/).check();
+  await page.getByLabel(/Recordar en este dispositivo/).check();
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/gestion$/);
   const next = await context.newPage();

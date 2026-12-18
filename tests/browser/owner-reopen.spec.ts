@@ -34,7 +34,7 @@ for (const remember of [false, true]) {
       await page.goto('/acceso-gestion');
       await page.getByLabel('Usuario').fill('nazaret');
       await page.getByLabel('Contraseña').fill('test-password');
-      const option = page.getByLabel(/Recordar este navegador/);
+      const option = page.getByLabel(/Recordar en este dispositivo/);
       await expect(option).not.toBeChecked();
       if (remember) await option.check();
       await page.getByRole('button', { name: 'Entrar' }).click();

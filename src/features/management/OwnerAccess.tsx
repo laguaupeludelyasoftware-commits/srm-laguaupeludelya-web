@@ -200,8 +200,8 @@ export function OwnerAccess() {
             required
           />
         </Field>
-        <label>
-          <input type="checkbox" name="remember" /> Recordar este navegador durante 30 días
+        <label className="owner-remember">
+          <input type="checkbox" name="remember" /> Recordar en este dispositivo
         </label>
         {message && <Notice error>{message}</Notice>}
         <Button className="mt-4" type="submit" disabled={pending}>

@@ -5804,3 +5804,15 @@ td > small {
   pointer-events: none;
   overflow: hidden;
 }
+
+.owner-remember {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.owner-remember input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--green);
+}
