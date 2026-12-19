@@ -7,7 +7,7 @@ import { Button, Field, Notice } from '../../components/ui';
 import { bookingModeFor, usePublicBusiness } from '../../data/public-business';
 import { initialLandingCopy } from '../../data/landing-copy';
 import { addDays, bookingPrice, localDate } from '../../domain/rules';
-import { BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
+import { CallSalon, BookingExtras, bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { ManagementPagination } from '../management/ManagementPagination';
 import { useClientPets } from './ClientPets';
 
@@ -232,18 +232,18 @@ export function OnlineBooking({
     currentServicePage * servicesPerPage,
     (currentServicePage + 1) * servicesPerPage,
   );
-  const contactRequired =
-    !selected &&
-    pet &&
-    business.data?.services.some(
-      (service) =>
-        service.species.includes(pet.species) && bookingModeFor(service, pet.species) === 'CONTACT',
-    );
+  const phoneServices = pet
+    ? business.data?.services.filter(
+        (service) =>
+          service.species.includes(pet.species) &&
+          bookingModeFor(service, pet.species) === 'CONTACT',
+      )
+    : [];
   const canQuote = !showingVisits && emailVerified && !!(pet && selected);
   const quote = useBookingQuote(
     url,
     token,
-    bookingParams({ petId, serviceId }, extraIds, hasKnots),
+    bookingParams({ petId, serviceId, ...(date ? { date } : {}) }, extraIds, hasKnots),
     canQuote,
   );
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
@@ -645,6 +645,13 @@ export function OnlineBooking({
                                 <Scissors size={21} aria-hidden="true" />
                                 <span>
                                   <strong>{service.name}</strong>
+                                  {service.iguala && (
+                                    <small>
+                                      Iguala · Precio frecuente hasta {service.maintenanceDays} días
+                                      después de la última sesión realizada. El importe se actualiza
+                                      al elegir fecha.
+                                    </small>
+                                  )}
                                   {service.description && <small>{service.description}</small>}
                                 </span>
                               </label>
@@ -664,10 +671,10 @@ export function OnlineBooking({
                         {services?.length === 0 && (
                           <p>No hay servicios disponibles para reservar online para {pet?.name}.</p>
                         )}
-                        {contactRequired && (
+                        {!selected && !!phoneServices?.length && (
                           <Notice>
-                            Para servicios que requieren contacto previo,{' '}
-                            <Link to="/#contacto">contacta con Nazaret</Link>.
+                            Reserva por teléfono para{' '}
+                            {phoneServices.map((service) => service.name).join(', ')}. <CallSalon />
                           </Notice>
                         )}
                       </>
@@ -697,12 +704,22 @@ export function OnlineBooking({
                       )}
                     {step === timeStep && (
                       <div className="online-calendar">
-                        {skipPricing && currentQuote && (
+                        {(skipPricing || selected?.iguala) && currentQuote && (
                           <p>
-                            <strong>Precio base</strong> ·{' '}
-                            {bookingPrice(currentQuote.price, currentQuote.priceMax)}
+                            <strong>
+                              {selected?.iguala ? 'Precio de la iguala' : 'Precio base'}
+                            </strong>{' '}
+                            · {bookingPrice(currentQuote.price, currentQuote.priceMax)}
                             {' · '}
-                            {currentQuote.duration} min
+                            {currentQuote.duration} min{' '}
+                            {selected?.iguala && (
+                              <span>
+                                {' '}
+                                · {currentQuote.variantName}. Solo cuentan las sesiones realizadas.
+                                Si mantienes la continuidad, actualizaremos el precio de las
+                                reservas anticipadas.
+                              </span>
+                            )}
                           </p>
                         )}
                         <p>

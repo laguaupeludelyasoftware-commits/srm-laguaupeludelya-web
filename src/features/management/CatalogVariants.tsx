@@ -32,6 +32,7 @@ type Rule = {
   priority: number;
   price: number;
   priceMax: number | null;
+  frequentPrice?: number | null;
   duration: number;
   active: boolean;
 };
@@ -50,8 +51,6 @@ type Simulation = {
   matches: string[];
   extras: { id: string; name: string; price: number; duration: number }[];
   restriction?: string;
-  authorized: boolean;
-  maintenanceExceptionRequired: boolean;
 };
 function describe(q: Simulated | null) {
   return q
@@ -138,9 +137,8 @@ export function CatalogVariants({
 }: {
   service: Service & {
     requiresMatchingTariff?: boolean;
-    maintenanceBaseId?: string | null;
+    iguala?: boolean;
     knotMinutes?: number;
-    allowDirectAuthorization?: boolean;
   };
   onClose: () => void;
 }) {
@@ -282,8 +280,9 @@ export function CatalogVariants({
       maxWeight: optionalNumber('maxWeight'),
       priority: Number(data.get('priority')),
       price: Number(data.get('price')),
-      priceMax: optionalNumber('priceMax'),
-      duration: service.maintenanceBaseId ? (initial?.duration ?? 1) : Number(data.get('duration')),
+      priceMax: service.iguala ? null : optionalNumber('priceMax'),
+      frequentPrice: service.iguala ? optionalNumber('frequentPrice') : null,
+      duration: Number(data.get('duration')),
       active: data.has('active'),
     };
     if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'simulate') {
@@ -306,7 +305,6 @@ export function CatalogVariants({
           coat: optionalText('sampleCoat'),
           hasKnots: data.has('sampleKnots'),
           extraIds: data.getAll('sampleExtra'),
-          authorizedDuration: optionalNumber('sampleDuration'),
         },
         { onSuccess: (result) => setSampleExtras(result.extras) },
       );
@@ -393,9 +391,11 @@ export function CatalogVariants({
                     {variant.rule.priceMax != null && ` – ${euros(variant.rule.priceMax)}`}
                   </strong>
                   <p className="muted">
-                    {service.maintenanceBaseId
-                      ? 'Duración del servicio habitual'
-                      : `${variant.rule.duration} min`}{' '}
+                    {variant.rule.duration} min{' '}
+                    {service.iguala &&
+                      (variant.rule.frequentPrice != null
+                        ? ' · Frecuente ' + euros(variant.rule.frequentPrice)
+                        : ' · Revisar precios')}
                     · Prioridad {variant.rule.priority}
                   </p>
                 </div>
@@ -610,7 +610,10 @@ export function CatalogVariants({
                 defaultValue={initial?.maxWeight}
               />
             </Field>
-            <Field label="Precio (€)" htmlFor="variant-price">
+            <Field
+              label={service.iguala ? 'Primera sesión (€)' : 'Precio (€)'}
+              htmlFor="variant-price"
+            >
               <input
                 id="variant-price"
                 name="price"
@@ -625,38 +628,40 @@ export function CatalogVariants({
               />
             </Field>
             <Field
-              label="Precio máximo (€)"
+              label={service.iguala ? 'Precio frecuente (€)' : 'Precio máximo (€)'}
               htmlFor="variant-price-max"
-              hint="Déjalo vacío para un precio único."
+              hint={
+                service.iguala
+                  ? 'Debe ser inferior al precio inicial.'
+                  : 'Déjalo vacío para un precio único.'
+              }
             >
               <input
                 id="variant-price-max"
-                name="priceMax"
+                name={service.iguala ? 'frequentPrice' : 'priceMax'}
+                required={service.iguala}
                 type="number"
                 min="0"
                 max="99999999.99"
                 step="0.01"
-                defaultValue={initial?.priceMax ?? ''}
+                defaultValue={(service.iguala ? initial?.frequentPrice : initial?.priceMax) ?? ''}
               />
             </Field>
-            {service.maintenanceBaseId ? (
-              <p>La duración se toma de la tarifa del servicio habitual.</p>
-            ) : (
-              <Field label="Duración (minutos)" htmlFor="variant-duration">
-                <input
-                  id="variant-duration"
-                  name="duration"
-                  type="number"
-                  min="1"
-                  max="1440"
-                  required
-                  defaultValue={
-                    initial?.duration ??
-                    (service.requiresMatchingTariff ? undefined : Math.min(service.duration, 1440))
-                  }
-                />
-              </Field>
-            )}
+
+            <Field label="Duración (minutos)" htmlFor="variant-duration">
+              <input
+                id="variant-duration"
+                name="duration"
+                type="number"
+                min="1"
+                max="1440"
+                required
+                defaultValue={
+                  initial?.duration ??
+                  (service.requiresMatchingTariff ? undefined : Math.min(service.duration, 1440))
+                }
+              />
+            </Field>
           </div>
           <label className="checkbox-line">
             <input type="checkbox" name="active" defaultChecked={initial?.active ?? false} />{' '}
@@ -741,16 +746,8 @@ export function CatalogVariants({
                   <input type="checkbox" name="sampleKnots" /> Con nudos
                 </label>
               )}
-              {sampleSpecies === 'Perro' &&
-                !service.maintenanceBaseId &&
-                service.allowDirectAuthorization && (
-                  <label>
-                    Tiempo autorizado (min)
-                    <input type="number" name="sampleDuration" min={1} max={1440} />
-                  </label>
-                )}
             </div>
-            {service.maintenanceBaseId && (
+            {service.iguala && (
               <div className="form-grid">
                 <label>
                   Última visita válida
@@ -760,10 +757,7 @@ export function CatalogVariants({
                   Fecha de la nueva cita
                   <input name="visitDate" type="date" />
                 </label>
-                <small>
-                  Deja la última visita en blanco para probar una primera cita. La duración procede
-                  del servicio habitual.
-                </small>
+                <small>Deja la última visita en blanco para probar una primera cita.</small>
               </div>
             )}
             {sampleExtras.map((extra) => (
@@ -805,13 +799,7 @@ export function CatalogVariants({
                               : 'Reserva directa.'}
                           </p>
                         )}
-                        {simulate.data.authorized && <p>Se aplica el tiempo autorizado.</p>}
-                        {simulate.data.maintenanceExceptionRequired && (
-                          <p>
-                            Fuera de plazo. Mantener el precio de iguala requiere que Nazaret
-                            confirme la excepción.
-                          </p>
-                        )}
+
                         {withKnots && <p>Nudos: +{simulate.data.proposed.knotMinutes} min.</p>}
                         {simulate.data.proposed.maintenanceUntil && (
                           <p>
@@ -871,8 +859,8 @@ export function CatalogVariants({
         >
           <div className="form-stack">
             <p>
-              Las nuevas reservas usarán otra tarifa compatible si existe. Si el servicio exige una
-              tarifa y ninguna coincide, esa mascota no podrá reservar el servicio.
+              Las nuevas reservas usarán otra tarifa compatible si existe. Si ninguna coincide, el
+              cliente podrá llamar a la peluquería.
             </p>
             {remove.isError && (
               <Notice error>No se pudo eliminar la tarifa. Inténtalo de nuevo.</Notice>

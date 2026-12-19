@@ -1,3 +1,4 @@
+import { OwnerNotifications } from '../features/management/OwnerNotifications';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -261,6 +262,7 @@ export function ManagementLayout() {
         <aside className="sidebar">
           <div className="management-header">
             <Brand />
+            {!demo && <OwnerNotifications />}
             <OwnerLogout />
           </div>
           <nav aria-label="Gestión">

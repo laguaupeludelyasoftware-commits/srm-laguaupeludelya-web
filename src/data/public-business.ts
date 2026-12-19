@@ -24,6 +24,8 @@ type PublicService = Omit<Service, 'active'> & {
   catBookingMode?: BookingMode;
   featured?: boolean;
   requiresMatchingTariff?: boolean;
+  iguala?: boolean;
+  maintenanceDays?: number;
 };
 
 /** Devuelve la modalidad publicada para una especie admitida por el servicio. */

@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { AppointmentEditor } from './AppointmentEditor';
 type Period = { start: string; end: string };
 type DayPlan = {
@@ -57,7 +59,7 @@ type StoredAppointment = Omit<AgendaAppointment, 'status'> & {
   clientPhone?: string;
   extraNames?: string[];
   hasKnots?: boolean;
-  maintenanceExceptionRequired?: boolean;
+
   variantName?: string | null;
   priceMax?: number | null;
   treatment?: Treatment | null;
@@ -128,6 +130,21 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
   const timedView = view !== 'month';
   const [selected, setSelected] = useState<string | null>(null);
+  const location = useLocation();
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const target = params.get('dia');
+    if (
+      target &&
+      /^\d{4}-\d{2}-\d{2}$/.test(target) &&
+      Number.isFinite(Date.parse(target)) &&
+      params.has('cita')
+    ) {
+      setDay(target);
+      setView('day');
+      setSelected(params.get('cita'));
+    }
+  }, [location.key, location.search]);
   const [rescheduleMessage, setRescheduleMessage] = useState('');
   const appointmentTrigger = useRef<HTMLButtonElement | null>(null);
   const reviewCount = state.clients.filter(
@@ -281,7 +298,6 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
     payload?:
       | { attended: boolean; validate: boolean; treatment?: Treatment }
       | { reason: string }
-      | { respectMaintenancePrice: boolean }
       | Treatment,
   ) {
     setAttendancePending(true);
@@ -292,6 +308,7 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      await queryClient.invalidateQueries({ queryKey: ['owner-notifications'] });
       await queryClient.invalidateQueries({ queryKey: ['owner-agenda'] });
       await queryClient.invalidateQueries({ queryKey: ['online-booking-visits'] });
       await queryClient.invalidateQueries({ queryKey: ['management-pet-history'] });
@@ -931,27 +948,13 @@ export function AgendaPage({ demo = false }: { demo?: boolean }) {
                   </Button>
                 </div>
               )}
-              {storedAppointment.status === 'PENDING' &&
-                !rejecting &&
-                storedAppointment.maintenanceExceptionRequired && (
-                  <p>
-                    La cita supera el plazo de la iguala. Respeta el precio si no había hueco en
-                    plazo y esta es la cita disponible más cercana al cumplimiento del mes.
-                  </p>
-                )}
+
               {storedAppointment.status === 'PENDING' && !rejecting && (
                 <Button
                   disabled={attendancePending}
-                  onClick={() =>
-                    void updateAppointment(storedAppointment.id, 'approve', {
-                      respectMaintenancePrice:
-                        storedAppointment.maintenanceExceptionRequired ?? false,
-                    })
-                  }
+                  onClick={() => void updateAppointment(storedAppointment.id, 'approve')}
                 >
-                  {storedAppointment.maintenanceExceptionRequired
-                    ? 'Aprobar respetando la iguala'
-                    : 'Aprobar solicitud'}
+                  Aprobar solicitud
                 </Button>
               )}
               {(storedAppointment.status === 'CONFIRMED' ||

@@ -97,7 +97,11 @@ export function RegisteredClientsPage() {
       );
       if (!response.ok) throw new Error();
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: clientsKey }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: clientsKey }),
+        queryClient.invalidateQueries({ queryKey: ['owner-notifications'] }),
+      ]),
   });
   const removal = useMutation({
     mutationFn: async (id: string) => {

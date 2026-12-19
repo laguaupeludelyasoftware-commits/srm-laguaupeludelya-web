@@ -25,12 +25,36 @@ test('catálogo vacío, búsqueda sin resultados y configuración del primer ser
     });
     return route.fulfill({ json: route.request().postDataJSON() });
   });
+  await page.route('**/api/management/notifications', (route) =>
+    route.fulfill({
+      json: {
+        pending: [
+          {
+            id: 'p',
+            label: 'Validar cliente',
+            detail: 'Ana',
+            client: 'c',
+            date: '2026-12-01T10:00:00',
+          },
+        ],
+        activity: [],
+      },
+    }),
+  );
   await page.goto('/gestion/servicios');
   const empty = page.locator('.empty-state');
   await expect(empty).toContainText('Todavía no hay servicios');
   await expect(empty.locator('svg').first()).toBeVisible();
   await expect(page.getByRole('navigation', { name: /Paginación de servicios/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const bell = page.getByRole('button', { name: 'Notificaciones, 1 pendientes' });
+  await bell.click();
+  await expect(page.getByRole('link', { name: /Validar cliente/ })).toHaveAttribute(
+    'href',
+    '/gestion/clientes?cliente=c',
+  );
+  await page.keyboard.press('Escape');
+  await expect(bell).toBeVisible();
   const search = page.getByRole('searchbox', { name: 'Buscar servicios' });
   await search.fill('baño');
   await expect(empty).toContainText('No hay coincidencias');
@@ -47,5 +71,8 @@ test('catálogo vacío, búsqueda sin resultados y configuración del primer ser
   await expect(page.getByText('Opciones guardadas para Gato.')).toBeVisible();
   await page.getByRole('button', { name: 'Volver a servicios' }).click();
   await empty.getByRole('button', { name: 'Crear el primer servicio' }).click();
-  await expect(page.getByRole('heading', { name: 'Nuevo servicio' })).toBeVisible();
+  await page.getByRole('button', { name: 'Crear iguala' }).click();
+  await expect(page.getByRole('heading', { name: 'Nueva iguala' })).toBeVisible();
+  await expect(page.getByLabel(/Plazo de la iguala/)).toHaveValue('35');
+  await expect(page.getByLabel(/autorizaciones por perro/)).toHaveCount(0);
 });

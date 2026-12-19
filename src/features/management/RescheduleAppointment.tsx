@@ -24,6 +24,14 @@ export function RescheduleAppointment({
   const [date, setDate] = useState(proposed?.slice(0, 10) || startsAt.slice(0, 10));
   const [newStart, setNewStart] = useState(proposed ?? '');
   const [reason, setReason] = useState('');
+  const price = useQuery({
+    queryKey: ['reschedule-price', id, date, revision],
+    enabled: open && date >= today,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }): Promise<{ price?: number; name?: string }> =>
+      (await ownerRequest(path + '/price?date=' + date, { signal })).json(),
+  });
   const slots = useQuery({
     queryKey: ['reschedule-slots', id, startsAt, date],
     enabled: open && date >= today,
@@ -39,20 +47,32 @@ export function RescheduleAppointment({
       await ownerRequest(path, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedStart: startsAt, startsAt: selection, reason, revision }),
+        body: JSON.stringify({
+          expectedStart: startsAt,
+          startsAt: selection,
+          reason,
+          revision,
+          expectedPrice: price.data?.price,
+        }),
       });
       return selection.slice(0, 10);
     },
     onSuccess: onSaved,
     onError: async () => {
       setNewStart('');
-      await slots.refetch();
+      await Promise.all([price.refetch(), slots.refetch()]);
     },
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!save.isPending && !slots.isFetching && slots.data?.includes(newStart))
+    if (
+      price.isSuccess &&
+      !price.isFetching &&
+      !save.isPending &&
+      !slots.isFetching &&
+      slots.data?.includes(newStart)
+    )
       save.mutate(newStart);
   }
 
@@ -85,7 +105,9 @@ export function RescheduleAppointment({
             id="reschedule-time"
             required
             value={newStart}
-            disabled={!slots.data?.length || slots.isFetching}
+            disabled={
+              !price.isSuccess || price.isFetching || !slots.data?.length || slots.isFetching
+            }
             onValueChange={setNewStart}
             placeholder="Elige un hueco"
             options={(slots.data ?? []).map((slot) => ({ value: slot, label: slot.slice(11, 16) }))}
@@ -105,6 +127,20 @@ export function RescheduleAppointment({
           <p>
             De {startsAt.slice(0, 16).replace('T', ' ')} a {newStart.slice(0, 16).replace('T', ' ')}
             . Se avisará al cliente.
+          </p>
+        )}
+        {price.isError && (
+          <Notice error>
+            No se pudo comprobar el precio.{' '}
+            <button type="button" onClick={() => void price.refetch()}>
+              Reintentar
+            </button>
+          </Notice>
+        )}
+        {price.data?.price != null && (
+          <p role="status">
+            {price.data.name} ·{' '}
+            {price.data.price.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
           </p>
         )}
         <label>

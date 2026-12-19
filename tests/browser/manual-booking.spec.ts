@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/management/notifications', (route) =>
+    route.fulfill({ json: { pending: [], activity: [] } }),
+  );
+});
 
 test('avisa de las solicitudes antes de eliminar un extra del catálogo', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('guaupelu-owner-session', 'owner-test'));
@@ -80,20 +85,19 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   const service = {
     name: 'Baño de prueba',
     description: '',
-    price: 25,
-    duration: 45,
+    price: 0,
+    duration: 1,
     species: ['Perro'],
     active: false,
     extraIds: [extra.id],
     knotMinutes: 0,
     bookingMode: 'DIRECT',
     catBookingMode: 'APPROVAL',
-    allowDirectAuthorization: false,
-    maintenanceBaseId: '',
+    iguala: false,
     maintenanceDays: 35,
     displayOrder: 20,
     featured: true,
-    requiresMatchingTariff: false,
+    requiresMatchingTariff: true,
   };
   let savedService = false;
   await page.route('**/api/management/services/bath', (route) => {
@@ -159,16 +163,15 @@ test('crea un extra de catálogo y lo asigna al crear un servicio', async ({ pag
   await page.getByRole('button', { name: 'Volver a servicios' }).click();
 
   await page.getByRole('button', { name: 'Nuevo servicio' }).click();
+  await page.getByRole('button', { name: 'Servicio normal' }).click();
   await expect(page.getByRole('heading', { name: 'Nuevo servicio' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const servicePreview = page.getByRole('complementary', { name: 'Vista previa del servicio' });
   await expect(servicePreview.getByText('Servicio sin nombre')).toBeVisible();
   await page.getByLabel('Nombre del servicio').fill(service.name);
-  await page.getByLabel('Precio base').fill(String(service.price));
-  await page.getByLabel('Duración (minutos)').fill(String(service.duration));
+
   await expect(servicePreview.getByRole('heading', { name: service.name })).toBeVisible();
-  await expect(servicePreview.getByText(/25.*€/)).toBeVisible();
-  await expect(servicePreview.getByText('45 min')).toBeVisible();
+
   await page.getByLabel('Publicar para nuevas reservas').check();
   await expect(servicePreview.getByText('Visible al guardar')).toBeVisible();
   await page.getByLabel('Publicar para nuevas reservas').uncheck();
@@ -351,7 +354,7 @@ test('configura un servicio por tarifas y guarda una nueva tarifa desactivada', 
   await expect(page.getByText('No hay servicios que coincidan con la búsqueda.')).toBeVisible();
   await serviceSearch.clear();
   await page.getByRole('button', { name: 'Editar servicio' }).click();
-  await page.getByLabel('Usar solo tarifas por peso, manto o raza').check();
+  await expect(page.getByLabel('Usar solo tarifas por peso, manto o raza')).toHaveCount(0);
   await expect(page.getByLabel('Precio base (€)')).toHaveCount(0);
   await page.getByRole('button', { name: 'Guardar servicio' }).click();
   await expect(page.getByText('Precio y duración según la tarifa de la mascota')).toBeVisible();
@@ -494,18 +497,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
       ],
     }),
   );
-  let authorizedDuration: number | null = null;
-  await page.route('**/api/management/services/pet-authorizations/pet', (route) =>
-    route.fulfill({
-      json: [{ serviceId: 'stripping', name: 'Stripping', duration: authorizedDuration }],
-    }),
-  );
-  await page.route('**/api/management/services/pet-authorizations/pet/stripping', (route) => {
-    expect(route.request().method()).toBe('PUT');
-    expect(route.request().postDataJSON()).toEqual({ duration: 90 });
-    authorizedDuration = 90;
-    return route.fulfill({ status: 204 });
-  });
+
   await page.route('**/api/public/business', (route) =>
     route.fulfill({
       json: {
@@ -538,6 +530,7 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
     if (pathname.endsWith('/plan')) return route.fulfill({ json: [] });
+    if (pathname.endsWith('/reschedule/price')) return route.fulfill({ json: {} });
     if (pathname.endsWith('/reschedule/availability')) {
       const date = new URL(request.url()).searchParams.get('date');
       return route.fulfill({ json: [`${date}T11:00:00`] });
@@ -637,21 +630,12 @@ test('guarda una cita con un hueco de la API y la recupera al recargar', async (
   await page.getByRole('button', { name: /Milo, 11:00, 60 min/ }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Ficha de Milo' }).click();
   await expect(page.getByText('Baño anterior')).toBeVisible();
-  const authorizations = page.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Autorizaciones de reserva' }),
-  });
-  await authorizations.getByLabel('Servicio', { exact: true }).selectOption('stripping');
-  await authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)').fill('90');
-  await authorizations.getByRole('button', { name: 'Guardar autorización' }).click();
-  await expect(authorizations.getByText('Autorización guardada.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Autorizaciones de reserva' })).toHaveCount(0);
   await page.getByLabel('Fecha de nacimiento').fill('2020-01-01');
   await page.getByRole('button', { name: 'Guardar ficha' }).click();
   await expect(page.getByText('Ficha guardada.')).toBeVisible();
   await page.reload();
-  await authorizations.getByLabel('Servicio', { exact: true }).selectOption('stripping');
-  await expect(
-    authorizations.getByLabel('Duración en minutos (0 para pedir aprobación)'),
-  ).toHaveValue('90');
+
   await expect(page.getByLabel('Fecha de nacimiento')).toHaveValue('2020-01-01');
   await page.getByRole('link', { name: 'Volver a la ficha de Ana de Milo (Ana)' }).click();
   await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(

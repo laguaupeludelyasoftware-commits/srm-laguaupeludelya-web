@@ -1,3 +1,4 @@
+import { Modal } from '../../components/ui';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,8 +39,7 @@ type ManagedService = Service & {
   knotMinutes?: number;
   bookingMode?: BookingMode;
   catBookingMode?: BookingMode;
-  allowDirectAuthorization?: boolean;
-  maintenanceBaseId?: string | null;
+  iguala?: boolean;
   maintenanceDays?: number;
   displayOrder?: number;
   featured?: boolean;
@@ -65,24 +65,14 @@ export function CatalogPage() {
       return response.json();
     },
   });
-  const references = useQuery({
-    queryKey: [...catalogKey, 'references'],
-    enabled: !!editing,
-    queryFn: async ({ signal }): Promise<ManagedService[]> => {
-      const response = await fetch(catalogUrl, {
-        headers: { Authorization: `Bearer ${ownerToken()}` },
-        signal,
-      });
-      if (!response.ok) throw new Error('No se pudieron consultar los servicios de referencia.');
-      return response.json();
-    },
-  });
+
   const [extraIds, setExtraIds] = useState<string[]>([]);
   const [showExtras, setShowExtras] = useState(false);
   const [showBreeds, setShowBreeds] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [variantService, setVariantService] = useState<ManagedService | null>(null);
-  const [requiresMatchingTariff, setRequiresMatchingTariff] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [iguala, setIguala] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -111,7 +101,7 @@ export function CatalogPage() {
     setRemovalError('');
     setConfirmingRemoval(false);
     setPreview(undefined);
-    setRequiresMatchingTariff(service !== 'new' && !!service.requiresMatchingTariff);
+    if (service !== 'new') setIguala(!!service.iguala);
     setExtraIds(service === 'new' ? [] : (service.extraIds ?? []));
     setEditing(service);
   }
@@ -137,9 +127,7 @@ export function CatalogPage() {
         headers: { Authorization: `Bearer ${ownerToken()}` },
       });
       if (response.status === 409) {
-        setRemovalError(
-          'Resuelve las citas activas o cambia las igualas que usan este servicio antes de eliminarlo.',
-        );
+        setRemovalError('Resuelve las citas activas antes de eliminar el servicio.');
         return;
       }
       if (!response.ok) throw new Error();
@@ -157,13 +145,11 @@ export function CatalogPage() {
   /** Guarda el servicio y actualiza las consultas del panel y de la web. */
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!extras.isSuccess || !references.isSuccess) return;
+    if (!extras.isSuccess) return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get('name')).trim();
-    const price = requiresMatchingTariff ? (current?.price ?? 0) : Number(data.get('price'));
-    const duration = requiresMatchingTariff
-      ? (current?.duration ?? 1)
-      : Number(data.get('duration'));
+    const price = current?.price ?? 0;
+    const duration = current?.duration ?? 1;
     const species = data.getAll('species') as Species[];
     if (!name || !species.length || !Number.isInteger(duration) || duration < 1) {
       setError('Añade un nombre, al menos una especie y una duración válida.');
@@ -174,13 +160,12 @@ export function CatalogPage() {
       description: String(data.get('description')).trim(),
       price,
       duration,
-      requiresMatchingTariff,
+      requiresMatchingTariff: true,
       knotMinutes: Number(data.get('knotMinutes')),
       bookingMode: data.get('bookingMode'),
       catBookingMode: data.get('catBookingMode'),
-      allowDirectAuthorization: data.get('allowDirectAuthorization') === 'on',
-      maintenanceBaseId: data.get('maintenanceBaseId'),
-      maintenanceDays: Number(data.get('maintenanceDays')),
+      iguala,
+      maintenanceDays: iguala ? Number(data.get('maintenanceDays')) : 35,
       displayOrder: Number(data.get('displayOrder')),
       featured: data.get('featured') === 'on',
       species,
@@ -229,13 +214,12 @@ export function CatalogPage() {
   }
   if (editing) {
     const previewName = preview?.name ?? current?.name;
-    const previewPrice = preview?.price ?? String(current?.price ?? '');
-    const previewDuration = preview?.duration ?? String(current?.duration ?? '');
+
     const previewSpecies = preview?.species ?? current?.species ?? ['Perro'];
     const previewActive = preview?.active ?? current?.active;
     return (
       <CatalogWorkspace
-        title={current ? 'Editar servicio' : 'Nuevo servicio'}
+        title={current ? 'Editar servicio' : iguala ? 'Nueva iguala' : 'Nuevo servicio'}
         onBack={() => setEditing(null)}
         busy={saving}
       >
@@ -276,47 +260,12 @@ export function CatalogPage() {
                   maxLength={1000}
                 />
               </Field>
-              <label className="checkbox-line">
-                <input
-                  type="checkbox"
-                  checked={requiresMatchingTariff}
-                  onChange={(event) => setRequiresMatchingTariff(event.target.checked)}
-                />
-                Usar solo tarifas por peso, manto o raza
-              </label>
-              {requiresMatchingTariff ? (
-                <p className="muted">
-                  Configura las tarifas desde la tarjeta del servicio. Si ninguna tarifa publicada
-                  coincide con la mascota, la reserva pedirá consultar con Nazaret.
-                </p>
-              ) : (
-                <div className="service-editor-pair">
-                  <Field label="Precio base (€)" htmlFor="service-price">
-                    <input
-                      id="service-price"
-                      name="price"
-                      type="number"
-                      min="0"
-                      max="99999999.99"
-                      step="0.01"
-                      required
-                      defaultValue={current?.requiresMatchingTariff ? undefined : current?.price}
-                    />
-                  </Field>
-                  <Field label="Duración (minutos)" htmlFor="service-duration">
-                    <input
-                      id="service-duration"
-                      name="duration"
-                      type="number"
-                      min="1"
-                      max="2147483647"
-                      step="1"
-                      required
-                      defaultValue={current?.requiresMatchingTariff ? undefined : current?.duration}
-                    />
-                  </Field>
-                </div>
-              )}
+              <p className="muted">
+                {iguala
+                  ? 'Configura el precio inicial y el frecuente en cada tarifa al guardar.'
+                  : 'Configura las tarifas desde la tarjeta del servicio.'}{' '}
+                Sin tarifa compatible, el cliente podrá llamar al local.
+              </p>
               <fieldset>
                 <legend>Especies atendidas</legend>
                 <div className="choice-row">
@@ -345,16 +294,7 @@ export function CatalogPage() {
               </div>
               <p className="muted">Vista previa</p>
               <h2>{previewName || 'Servicio sin nombre'}</h2>
-              {!requiresMatchingTariff && (previewPrice !== '' || previewDuration !== '') && (
-                <div className="service-editor-preview-values">
-                  {previewPrice !== '' && <strong>{euros(Number(previewPrice))}</strong>}
-                  {previewDuration !== '' && (
-                    <span>
-                      <Clock3 size={15} aria-hidden="true" /> {previewDuration} min
-                    </span>
-                  )}
-                </div>
-              )}
+
               {previewSpecies.length > 0 && (
                 <div className="species-tags">
                   {previewSpecies.map((sp) => (
@@ -379,7 +319,7 @@ export function CatalogPage() {
                 >
                   <option value="DIRECT">Reserva directa</option>
                   <option value="APPROVAL">Solicitud que debo aprobar</option>
-                  <option value="CONTACT">Contacto previo</option>
+                  <option value="CONTACT">Llamar al local</option>
                 </select>
               </Field>
               <Field label="Cómo se reserva para gatos" htmlFor="service-cat-booking-mode">
@@ -390,18 +330,9 @@ export function CatalogPage() {
                 >
                   <option value="DIRECT">Reserva directa</option>
                   <option value="APPROVAL">Solicitud que debo aprobar</option>
-                  <option value="CONTACT">Contacto previo</option>
+                  <option value="CONTACT">Llamar al local</option>
                 </select>
               </Field>
-              <label className="checkbox-line">
-                <input
-                  type="checkbox"
-                  name="allowDirectAuthorization"
-                  defaultChecked={current?.allowDirectAuthorization}
-                />
-                Permitir autorizaciones por perro en servicios con aprobación (por ejemplo,
-                stripping)
-              </label>
             </fieldset>
             <fieldset className="service-editor-section">
               <legend>
@@ -489,7 +420,8 @@ export function CatalogPage() {
             </fieldset>
             <fieldset className="service-editor-section">
               <legend>
-                <SlidersHorizontal size={19} aria-hidden="true" /> Nudos e igualas
+                <SlidersHorizontal size={19} aria-hidden="true" />{' '}
+                {iguala ? 'Nudos e iguala' : 'Nudos'}
               </legend>
               <Field
                 label="Minutos adicionales por nudos (0 para desactivar)"
@@ -506,48 +438,28 @@ export function CatalogPage() {
                   defaultValue={current?.knotMinutes ?? 0}
                 />
               </Field>
-              <Field
-                label="Servicio habitual de referencia para la iguala"
-                htmlFor="service-maintenance-base"
-              >
-                <select
-                  id="service-maintenance-base"
-                  key={String(references.isSuccess)}
-                  name="maintenanceBaseId"
-                  defaultValue={current?.maintenanceBaseId ?? ''}
+              {iguala && (
+                <Field
+                  label="Plazo de la iguala (días desde la última visita)"
+                  htmlFor="service-maintenance-days"
                 >
-                  <option value="">Sin tarifa de mantenimiento</option>
-                  {references.data
-                    ?.filter((service) => service.id !== current?.id && !service.maintenanceBaseId)
-                    .map((service) => (
-                      <option key={service.id} value={service.id}>
-                        {service.name}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-              <Field
-                label="Plazo de la iguala (días desde la última visita)"
-                htmlFor="service-maintenance-days"
-              >
-                <input
-                  id="service-maintenance-days"
-                  name="maintenanceDays"
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  defaultValue={current?.maintenanceDays ?? 35}
-                />
-              </Field>
+                  <input
+                    id="service-maintenance-days"
+                    name="maintenanceDays"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    defaultValue={current?.maintenanceDays ?? 35}
+                  />
+                </Field>
+              )}
             </fieldset>
           </div>
           <div className="service-editor-actions">
             {error && <Notice error>{error}</Notice>}
-            {references.isError && (
-              <Notice error>No se pudieron cargar los servicios de referencia.</Notice>
-            )}
-            <Button type="submit" disabled={saving || !extras.isSuccess || !references.isSuccess}>
+
+            <Button type="submit" disabled={saving || !extras.isSuccess}>
               {saving ? 'Guardando…' : 'Guardar servicio'}
             </Button>
           </div>
@@ -597,10 +509,36 @@ export function CatalogPage() {
 
   return (
     <>
+      <Modal title="Nuevo servicio" open={choosing} onOpenChange={setChoosing}>
+        <div className="form-stack">
+          <Button
+            onClick={() => {
+              setChoosing(false);
+              setIguala(false);
+              openService('new');
+            }}
+          >
+            Servicio normal
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setChoosing(false);
+              setIguala(true);
+              openService('new');
+            }}
+          >
+            Crear iguala
+          </Button>
+          <p className="muted">
+            La iguala permite ajustar un precio inicial y otro para visitas frecuentes.
+          </p>
+        </div>
+      </Modal>
       <PageHeading
         title="Servicios y tarifas"
         action={
-          <Button onClick={() => openService('new')}>
+          <Button onClick={() => setChoosing(true)}>
             <Plus size={17} /> Nuevo servicio
           </Button>
         }
@@ -655,7 +593,7 @@ export function CatalogPage() {
           <EmptyState
             title="Todavía no hay servicios"
             action={
-              <Button onClick={() => openService('new')}>
+              <Button onClick={() => setChoosing(true)}>
                 <Plus size={17} /> Crear el primer servicio
               </Button>
             }
@@ -690,7 +628,11 @@ export function CatalogPage() {
               ))}
             </div>
             {s.requiresMatchingTariff ? (
-              <div className="catalog-price">Precio y duración según la tarifa de la mascota</div>
+              <div className="catalog-price">
+                {s.iguala
+                  ? 'Iguala · ' + s.maintenanceDays + ' días'
+                  : 'Precio y duración según la tarifa de la mascota'}
+              </div>
             ) : (
               <div className="catalog-price">
                 <strong>

@@ -7,7 +7,6 @@ import { bookingPrice, statusLabels } from '../../domain/rules';
 import { ownerRequest } from './ManualBooking';
 import { WhatsAppContact } from './WhatsAppActions';
 import { TreatmentSummary, type Treatment } from './TreatmentForm';
-import { PetBookingAuthorization } from './PetBookingAuthorization';
 
 function ProfileForm<T>({
   path,
@@ -206,7 +205,6 @@ export function ManagementPetProfile({ path, petId }: { path: string; petId: str
             </>
           )}
         />
-        <PetBookingAuthorization petId={petId} />
       </div>
       <section className="panel settings-panel management-pet-history">
         <h2 className="client-card-heading">

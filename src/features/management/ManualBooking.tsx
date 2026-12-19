@@ -105,7 +105,7 @@ export function ManualBooking({
   const quote = useBookingQuote(
     appointmentsUrl,
     ownerToken(),
-    bookingParams({ clientId, petId, serviceId }, extraIds, hasKnots),
+    bookingParams({ clientId, petId, serviceId, date }, extraIds, hasKnots),
     canQuote,
   );
   const canSearch = !!(canQuote && date && quote.isSuccess && !quote.isPlaceholderData);
@@ -142,8 +142,7 @@ export function ManualBooking({
           startsAt,
           extraIds,
           hasKnots,
-          respectMaintenancePrice:
-            new FormData(event.currentTarget).get('respectMaintenancePrice') === 'on',
+
           expectedPrice: quote.data.price,
           expectedDuration: quote.data.duration,
           expectedPriceMax: quote.data.priceMax ?? quote.data.price,
@@ -301,18 +300,7 @@ export function ManualBooking({
                 }}
               />
             </Field>
-            {quote.data?.maintenanceUntil && date > quote.data.maintenanceUntil && (
-              <label className="checkbox-line">
-                <input
-                  key={`${petId}:${serviceId}:${date}`}
-                  type="checkbox"
-                  name="respectMaintenancePrice"
-                  required
-                />
-                Respetar el precio de iguala. Confirmo que no había hueco en plazo y que esta es la
-                cita disponible más cercana al cumplimiento del mes.
-              </label>
-            )}
+
             <Field label="Hora de Madrid" htmlFor="booking-time">
               <SelectField
                 id="booking-time"

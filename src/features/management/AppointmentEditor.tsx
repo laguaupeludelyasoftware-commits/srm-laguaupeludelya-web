@@ -6,6 +6,7 @@ import { bookingParams, useBookingQuote } from '../booking/BookingExtras';
 import { ownerToken, ownerRequest } from './OwnerAccess';
 import { appointmentsUrl } from './ManualBooking';
 type Item = {
+  startsAt: string;
   id: string;
   clientId: string;
   petId: string;
@@ -32,7 +33,11 @@ export function AppointmentEditor({ item, close }: { item: Item; close: () => vo
   const quote = useBookingQuote(
     appointmentsUrl,
     ownerToken(),
-    bookingParams({ serviceId, clientId: item.clientId, petId: item.petId }, extraIds, hasKnots),
+    bookingParams(
+      { date: item.startsAt.slice(0, 10), serviceId, clientId: item.clientId, petId: item.petId },
+      extraIds,
+      hasKnots,
+    ),
     open && !!serviceId,
   );
   if (!open)

@@ -1,7 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Check, Clock3, PawPrint, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { usePublicBusiness } from '../../data/public-business';
+export function CallSalon() {
+  const phone = usePublicBusiness().data?.contact?.phone;
+  return phone ? (
+    <a className="inline-link" href={'tel:' + phone.replace(/[^+0-9]/g, '')}>
+      Llamar a la peluquería
+    </a>
+  ) : (
+    <a href="/#contacto">Consultar con Nazaret</a>
+  );
+}
 import { Button, Notice } from '../../components/ui';
 import { bookingPrice, euros } from '../../domain/rules';
 
@@ -79,12 +89,7 @@ export function BookingExtras({
   if (quote.error instanceof BookingNeedsReview) {
     return (
       <Notice>
-        {quote.error.message}{' '}
-        {customerPet !== undefined && (
-          <Link className="inline-link" to="/#contacto">
-            Consultar con Nazaret
-          </Link>
-        )}
+        {quote.error.message} {customerPet !== undefined && <CallSalon />}
       </Notice>
     );
   }

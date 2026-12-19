@@ -315,7 +315,7 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await page.route('**/api/public/business', (route) =>
     route.fulfill({
       json: {
-        contact: null,
+        contact: { phone: '+34 600 123 456' },
         services: [
           ...Array.from({ length: 5 }, (_, index) => ({
             id: `service-${index + 1}`,
@@ -430,7 +430,10 @@ test('reserva por pasos y conserva las selecciones al volver atrás', async ({ p
   await expect(page.getByRole('radio')).toHaveCount(4);
   await expect(page.getByRole('radio', { name: 'Baño' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Servicio 1', exact: true }).check();
-  await expect(page.getByRole('link', { name: 'Consultar con Nazaret' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Llamar a la peluquería' })).toHaveAttribute(
+    'href',
+    'tel:+34600123456',
+  );
   await expect(next).toBeDisabled();
   await page.getByRole('radio', { name: 'Servicio 2', exact: true }).check();
   await expect(page.getByRole('link', { name: /Nazaret/i })).toHaveCount(0);
